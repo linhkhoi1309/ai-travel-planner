@@ -1,0 +1,61 @@
+// What the tools know about the caller: built by the backend from the session
+// and the database (web) or from a request line (agent command), never from
+// the model's arguments. Names, emails and user ids stay here; the model only
+// ever sees member_1…member_n.
+import type { Place, PlaceData, Weekday } from '../../data/types.js';
+import type { PlanContext, WeatherSource } from '../../plan/context.js';
+
+export interface SessionMember {
+  userId: string;
+  name: string;
+  email: string;
+  interests: string[];
+  visitedPlaceIds: string[];
+  /** An individual budget's amount, or null in a group. */
+  amountVnd: number | null;
+  /** The cap this member set for themselves, or null if none. */
+  capVnd: number | null;
+}
+
+/** The filters of search_places, the same ones as GET /v1/places. */
+export interface PlaceFilters {
+  category?: string | undefined;
+  district?: string | undefined;
+  open_at?: { weekday: Weekday; time: string } | undefined;
+  price_level_max?: number | undefined;
+  interests?: string[] | undefined;
+}
+
+/** Place search over the loaded data (task 1.1). The tool drops incomplete places and caps the count. */
+export type PlaceSearch = (filters: PlaceFilters) => Place[];
+
+export interface ToolContext {
+  userId: string;
+  /** The group being planned for, or null for an individual plan. */
+  groupId: string | null;
+  /** The group's members in a fixed order; the first is member_1. */
+  members: SessionMember[];
+  groupTotalVnd: number | null;
+  data: PlaceData;
+  weather: WeatherSource;
+  searchPlaces: PlaceSearch;
+}
+
+/** member_1…member_n, in the order of `members`. */
+export function memberRef(index: number): string {
+  return `member_${index + 1}`;
+}
+
+/** The anonymous view compute_cost and validate_plan work on. */
+export function toPlanContext(ctx: ToolContext): PlanContext {
+  return {
+    data: ctx.data,
+    members: ctx.members.map((m, i) => ({
+      member: memberRef(i),
+      amountVnd: m.amountVnd,
+      capVnd: m.capVnd,
+    })),
+    groupTotalVnd: ctx.groupTotalVnd,
+    weather: ctx.weather,
+  };
+}

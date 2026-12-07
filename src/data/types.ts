@@ -52,4 +52,6 @@ export interface PlaceData {
   menuByPlace: Map<string, MenuItem[]>;
   /** Motorbike minutes from one place to another, or undefined for an unknown id. */
   travelMinutes(fromId: string, toId: string): number | undefined;
+  /** Motorbike distance in metres, or undefined for an unknown id. */
+  travelMetres(fromId: string, toId: string): number | undefined;
 }
