@@ -1,6 +1,8 @@
 // A small, fixed place data set for unit tests, in the shape of data/ (see
 // data/README.md). Tests never read data/ itself, so a fix to the shared data
 // cannot change a test's meaning.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { MenuItem, OpeningPeriod, Place, PlaceData, Weekday } from '../../src/data/types.js';
 import type { MemberBudget, PlanContext, WeatherSource } from '../../src/plan/context.js';
 
@@ -105,6 +107,22 @@ export function makePlaceData(
     menuItems: new Map(menu.map((m) => [m.item_id, m])),
     menuByPlace,
     travelMinutes: (from, to) => minutes[from]?.[to],
+  };
+}
+
+interface WeatherFile {
+  holidays: string[];
+  rain: Record<string, number[]>;
+}
+
+/** The fixed forecast in weather.fixed.json: dates outside it give null (not in the 7-day forecast). */
+export function fixedWeather(): WeatherSource {
+  const file = JSON.parse(
+    readFileSync(fileURLToPath(new URL('./weather.fixed.json', import.meta.url)), 'utf8'),
+  ) as WeatherFile;
+  return {
+    rainChance: (date, hour) => file.rain[date]?.[hour] ?? null,
+    isHoliday: (date) => file.holidays.includes(date),
   };
 }
 
