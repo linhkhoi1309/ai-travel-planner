@@ -41,6 +41,19 @@ gitleaks git --redact --verbose .
 npm run dev   # http://localhost:3000/health
 ```
 
+## Place data
+
+We use the class's shared place data, **`atp-data-export`**, published by the product owners (places checked on 24/11/2026; `places.json` dated 03/12/2026): 150 places, 602 menu items and the motorbike travel-time matrix. The files are in [`data/`](data/), copied from the published zip **byte for byte** and never edited. `.gitattributes` turns off line-ending conversion for them and `.prettierignore` skips them. Its own README (in Vietnamese) is [`data/README.md`](data/README.md).
+
+| File                      | sha256                                                             |
+| ------------------------- | ------------------------------------------------------------------ |
+| `places.json`             | `b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730` |
+| `menu_items.json`         | `39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c` |
+| `travel_time_matrix.json` | `9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46` |
+| `README.md`               | `cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7` |
+
+Check them with `sha256sum data/*`.
+
 ## Model and spending cap
 
 |                           |                                                                                                                                                                                                                                                             |

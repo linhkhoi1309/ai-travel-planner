@@ -1,2 +1,5 @@
 # Keep LF everywhere so `prettier --check` gives the same result on Windows and in CI.
 * text=auto eol=lf
+# Published course files (shared data, eval.mjs) are kept byte for byte: no line-ending conversion.
+data/** -text
+eval/** -text
