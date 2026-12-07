@@ -1,8 +1,15 @@
 // validate_plan: the five checks of brief section 3. The agent calls it as a
 // tool, and Save always runs it once more in the backend, also on a schedule
-// the user changed. Implemented in task 1.4; this is the agreed interface (task 0.4).
+// the user changed.
 import type { Schedule } from '../agent/schemas.js';
 import type { PlanContext } from '../plan/context.js';
+import {
+  checkExists,
+  checkOpeningHours,
+  checkRain,
+  checkSpending,
+  checkTravelTime,
+} from './rules.js';
 
 export const RULES = {
   V1_EXISTS: 'Every place and item exists, and each item belongs to its place',
@@ -30,7 +37,15 @@ export interface ValidationResult {
 
 /** Runs every rule and returns every violation (not only the first), so one repair round can fix them all. */
 export function validatePlan(schedule: Schedule, ctx: PlanContext): ValidationResult {
-  void schedule;
-  void ctx;
-  throw new Error('validatePlan is not implemented yet (task 1.4)');
+  const { stops } = schedule;
+  const exists = checkExists(stops, ctx);
+  const violations = [
+    ...exists,
+    ...checkOpeningHours(stops, ctx),
+    ...checkTravelTime(stops, ctx),
+    // Spending needs every item's price; with an unknown item, V1 already refuses the plan.
+    ...(exists.length === 0 ? checkSpending(stops, ctx) : []),
+    ...checkRain(stops, ctx),
+  ];
+  return { ok: violations.length === 0, violations };
 }
