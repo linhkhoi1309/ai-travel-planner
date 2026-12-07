@@ -167,3 +167,11 @@ Asked for: the interface between Khoi's and Bao's parts: zod schemas for the mod
 Kept: the schema tests committed first (red), then the schemas. Members appear only as `member_1…n` in the schemas, so a name in a score is refused. The rule ids `V1_EXISTS`…`V5_RAIN` with one sentence each, for the 422 responses.
 Changed: the model-output schemas drop unknown keys instead of refusing them (`.strict()`). A test checks that a `total_vnd` or `cost_vnd` from the model disappears after parsing, so a model total can never be used; refusing it would only cost a repair round. Tool _inputs_ will stay `.strict()` (task 2.2), where an unknown key like `userId` must be refused.
 Rejected: stubs that return `{ ok: true }` so Bao's Save route could be wired early. A stub that passes everything could ship by mistake; both stubs throw until tasks 1.3 and 1.4.
+
+## 2026-12-07 — compute_cost (Khoi, task 1.3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: `computeCost`, tests first, plus a small fixture data set the validator tests can reuse.
+Kept: the 14 tests committed first (all red), then the code, with no test changed. The fixture (`tests/fixtures/placeData.ts`) has a place with a ticket that is also a menu item, a midday break, a bar open until 26:00, an outdoor park and a place closed on Monday, so the validator tests in task 1.4 can use the same data.
+Changed: the interface comment from task 0.4 said a member's limit is the lowest of "their amount, their own cap and the lowest cap in the group". A member's own cap can never be below the group's lowest cap, so the comment now says what the code does: the lower of their amount and the lowest cap.
+Rejected: skipping an unknown item and adding up the rest. That would make the plan come in low (the brief's "old menu price" failure: over budget in the middle of the trip). `computeCost` throws a `CostError` naming the item instead; the validator reports it as `V1_EXISTS`.
