@@ -151,3 +151,11 @@ Asked for: tag the submitted commit `pa2`, push it, and put the tag's CI run in 
 Kept: an annotated tag on `8280aa0` (`main` after PR #17). Its run 45120832451 was green: gitleaks 44 commits with no leaks, dependency audit, lint, format check, type check, 107 tests.
 Changed: the link can only be written after the tag exists, so the tag moves once, to the merge of this PR, as the plan says (task 9.4). `PA2.md` names the run by its commit, so the earlier run is not mistaken for the run on the final tag. Moving the tag force-pushes the tag only; `main` is never force-pushed.
 Rejected: nothing.
+
+## 2026-12-07 — PA#3 plan and setup (Khoi, task 0.3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the PA#3 plan (`docs/PLAN.md`, PR #19), then the setup PR: the shared data in `data/`, `zod` and `@anthropic-ai/sdk`, the switch to Haiku 4.5, the new `.env.example` variables, and the rubric's traps in the `CLAUDE.md` Never list.
+Kept: the data copied from the published `atp-data-export` zip, with each file's sha256 in README matching the zip's. Haiku 4.5 (`claude-haiku-4-5-20251001`) instead of Sonnet 5.5, so the $5 cap covers development, the deployment and the committed run. Railway Hobby with a volume for SQLite, because Render's free tier sleeps after 15 minutes and has no persistent disk, and the PA#4 red team attacks this deployment.
+Changed: the repo's `* text=auto eol=lf` rule (added in PA#2 for Prettier) would let git rewrite line endings in published files, which breaks the "byte for byte" check on `eval.mjs` and the data. `data/**` and `eval/**` are now `-text` and skipped by Prettier. The assistant first reported the data files as CRLF from `grep -c $'\r'`; `od -c` and `git ls-files --eol` showed they are LF, so the `.gitattributes` comment no longer claims CRLF.
+Rejected: waiting for `travel-eval/` before starting. Only the agent command's formats and the committed run depend on it; the plan marks those two tasks.
