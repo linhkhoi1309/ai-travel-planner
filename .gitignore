@@ -12,11 +12,11 @@ coverage/
 
 # logs and OS files
 *.log
+logs/
 .DS_Store
 Thumbs.db
 
-# local SQLite database (Railway keeps it on a volume) and agent run logs
+# local SQLite database (Railway keeps it on a volume)
 *.db
 *.db-wal
 *.db-shm
-logs/

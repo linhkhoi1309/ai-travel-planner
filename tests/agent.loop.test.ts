@@ -402,3 +402,60 @@ describe('the run log', () => {
     );
   });
 });
+
+describe('what each phase is told at the start', () => {
+  function firstUserText(model: FakeModelClient): string {
+    const first = model.requests[0]!.messages[0]!;
+    if (first.role !== 'user') throw new Error('the first message is not from the user');
+    return first.text;
+  }
+
+  it('states the tool calls and seconds left in the shared budget', async () => {
+    const a = setup([
+      ...Array.from({ length: 10 }, () => toolCall('get_menu', { place_id: 'f01' })),
+      final(PROPOSAL),
+    ]);
+    const budget = newBudget();
+    await propose(REQUEST, a.ctx, a.deps, budget);
+    const b = setup([final(VALID)]);
+    await build(buildInput(), b.ctx, b.deps, budget);
+
+    expect(JSON.parse(firstUserText(a.model))).toMatchObject({
+      budget: { tool_calls_left: 12, seconds_left: 90 },
+    });
+    expect(JSON.parse(firstUserText(b.model))).toMatchObject({
+      budget: { tool_calls_left: 2 },
+    });
+  });
+
+  it("gives phase B each member's interests and limits as member_n, so it need not call get_profile", async () => {
+    const { model, deps, ctx } = setup([final(VALID)]);
+
+    await build(buildInput(), ctx, deps, newBudget());
+
+    expect(JSON.parse(firstUserText(model))).toMatchObject({
+      members: [
+        { member: 'member_1', interests: ['history', 'food'], cap_vnd: 300_000 },
+        { member: 'member_2', interests: ['nightlife'], cap_vnd: 150_000 },
+      ],
+      group_total_vnd: 1_000_000,
+    });
+  });
+});
+
+describe('the spending limit given to phase B', () => {
+  it('is the lowest of each member limit and the group total split evenly, computed in code', async () => {
+    const tight = makeToolContext({ groupTotalVnd: 200_000 }); // 100,000 each, below both caps
+    const a = setup([final(VALID)]);
+    await build(buildInput(), a.ctx, a.deps, newBudget());
+    const b = setup([final(VALID)]);
+    await build(buildInput(), tight, b.deps, newBudget());
+
+    const first = (m: FakeModelClient) => {
+      const msg = m.requests[0]!.messages[0]!;
+      return msg.role === 'user' ? JSON.parse(msg.text) : null;
+    };
+    expect(first(a.model)).toMatchObject({ per_person_limit_vnd: 150_000 });
+    expect(first(b.model)).toMatchObject({ per_person_limit_vnd: 100_000 });
+  });
+});
