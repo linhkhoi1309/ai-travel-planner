@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { createModelClient } from '../agent/anthropic.js';
 import { build, newBudget, propose, type RunLogRecord } from '../agent/loop.js';
 import { systemClock } from '../agent/model.js';
-import { costUsd } from '../agent/pricing.js';
 import type { ToolContext } from '../agent/tools/context.js';
 import { loadData } from '../data/load.js';
 import { searchPlaces } from '../places/search.js';
@@ -89,9 +88,9 @@ if (a.result) {
   if (b.problems.length > 0) console.log('  problems:', b.problems);
 }
 
-// Tokens from the loop's budget: the same counter the run log's model records come from.
+// From the loop's budget: the same counter the run log's model records come from (cost = sum of each call's cost).
 const { modelCalls, inputTokens, outputTokens } = budget;
-const usd = costUsd(model.model, budget);
+const usd = budget.costUsd;
 console.log(
   `budget: ${budget.toolCalls} tool calls, ${(budget.ms / 1000).toFixed(1)} s, ${budget.repairs} repairs`,
 );

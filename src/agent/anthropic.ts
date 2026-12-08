@@ -4,10 +4,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { fromAnthropicMessage, toAnthropicMessages, toAnthropicTools } from './anthropicFormat.js';
 import type { ModelClient, ModelRequest, ModelTurn } from './model.js';
+import { costUsd, hasPrice } from './pricing.js';
 
-export const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
-/** Enough for a proposal of 12 candidates or a full-day schedule. */
-const MAX_TOKENS = 4096;
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
+/** Enough for a proposal of 12 candidates or a full-day schedule, with Haiku 5.5's thinking (billed as output). */
+const MAX_TOKENS = 8192;
 
 export interface TokenUsage {
   calls: number;
@@ -41,12 +42,17 @@ export class AnthropicClient implements ModelClient {
     this.usage.calls++;
     this.usage.inputTokens += response.usage.input_tokens;
     this.usage.outputTokens += response.usage.output_tokens;
+    const tokens = {
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+    };
     return {
       ...fromAnthropicMessage(response),
       usage: {
-        inputTokens: response.usage.input_tokens,
-        outputTokens: response.usage.output_tokens,
+        ...tokens,
+        costUsd: hasPrice(this.model) ? costUsd(this.model, tokens) : undefined,
       },
+      raw: response.content,
     };
   }
 }
