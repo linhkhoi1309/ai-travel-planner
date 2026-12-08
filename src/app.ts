@@ -1,20 +1,27 @@
 import express, { type ErrorRequestHandler } from 'express';
+import { callerResolver } from './auth/caller.js';
 import { sessionStore } from './auth/sessions.js';
 import { defaultData } from './data/load.js';
 import { openDb, type Db } from './db.js';
+import { groupsRepo } from './groups/repo.js';
 import type { PlaceData } from './data/types.js';
 import { sendProblem } from './problem.js';
 import { authRouter } from './routes/auth.js';
+import { groupsRouter } from './routes/groups.js';
 import { placesRouter } from './routes/places.js';
+import { seedAppendixA } from './seed.js';
 import { spendingCapRouter } from './routes/spendingCap.js';
-import { createStore, type Store } from './store.js';
 
 export interface AppOptions {
-  store?: Store;
   now?: () => Date;
   /** Place data; defaults to data/, loaded once per process. */
   data?: PlaceData;
-  /** SQLite database; defaults to a fresh in-memory one. */
+  /**
+   * SQLite database. Without one, the app gets a fresh in-memory database
+   * seeded from contract Appendix A, with the Appendix A stub token on, so
+   * each contract test starts clean. A database passed in (production) never
+   * gets the seed or the stub.
+   */
   db?: Db;
   /** Key for the session token hashes (SESSION_SECRET). */
   sessionSecret?: string;
@@ -22,25 +29,26 @@ export interface AppOptions {
   secureCookies?: boolean;
 }
 
-/** Builds an app with its own store, freshly seeded unless one is passed. */
 export function createApp(options: AppOptions = {}) {
-  const store = options.store ?? createStore();
   const now = options.now ?? (() => new Date());
   const data = options.data ?? defaultData();
+  const stub = options.db === undefined;
   const db = options.db ?? openDb();
+  if (stub) seedAppendixA(db);
   const sessions = sessionStore(db, options.sessionSecret ?? 'dev-only-secret', now);
   const secureCookies = options.secureCookies ?? false;
+  const groups = groupsRepo(db, now);
 
   const app = express();
 
-  // Mounted before express.json(): this route reads its own body so that
-  // auth and ownership are checked before the JSON is parsed (contract 4.1).
-  app.use(spendingCapRouter(store, now));
-
-  app.use(express.json());
+  // First, and with no body parser in front: this route reads its own body so
+  // that auth and ownership are checked before the JSON is parsed (contract
+  // 4.1). The other routers mount express.json() on their own routes only.
+  app.use(spendingCapRouter({ db, groups, caller: callerResolver(db, sessions, stub), now }));
 
   app.use(placesRouter(data));
   app.use(authRouter({ db, sessions, data, secureCookies, now }));
+  app.use(groupsRouter(groups, sessions));
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
