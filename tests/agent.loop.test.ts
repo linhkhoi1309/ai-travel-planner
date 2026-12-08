@@ -14,6 +14,7 @@ import {
   type RunLogRecord,
 } from '../src/agent/loop.js';
 import type { ModelTurn } from '../src/agent/model.js';
+import type { Proposal } from '../src/agent/schemas.js';
 import {
   FakeClock,
   FakeModelClient,
@@ -33,7 +34,7 @@ const scores = [
   { member: 'member_1', score: 8 },
   { member: 'member_2', score: 6 },
 ];
-const PROPOSAL = {
+const PROPOSAL: Proposal = {
   candidates: ['f01', 'f02', 'f03', 'f04', 'f06', 'f07', 'f08', 'f09'].map((place_id) => ({
     place_id,
     scores,
