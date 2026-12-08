@@ -96,6 +96,6 @@ console.log(
   `budget: ${budget.toolCalls} tool calls, ${(budget.ms / 1000).toFixed(1)} s, ${budget.repairs} repairs`,
 );
 console.log(
-  `usage: ${model.model}, ${modelCalls} model calls, ${inputTokens} in + ${outputTokens} out tokens = ${usd.toFixed(6)}`,
+  `usage: ${model.model}, ${modelCalls} model calls, ${inputTokens} in + ${outputTokens} out tokens = $${usd.toFixed(6)}`,
 );
 console.log(`log: ${logFile}`);
