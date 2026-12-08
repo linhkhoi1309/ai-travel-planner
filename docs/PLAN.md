@@ -18,30 +18,30 @@ This is the first time the agent runs for real. The grader checks five things: *
 
 Last updated: 2026-12-08 by Bao.
 
-| Task                                           | Owner | Status                           | Evidence         |
-| ---------------------------------------------- | ----- | -------------------------------- | ---------------- |
-| 0.1 Get `travel-eval/`                         | K     | Waiting: not published to us yet |                  |
-| 0.2 Railway service + volume + variables       | B     | To do                            |                  |
-| 0.3 Setup PR (data, deps, Haiku, Never list)   | K     | Done                             | #20              |
-| 0.4 Interface stubs (schemas, cost, validator) | K     | Done                             | #21              |
-| 1.1 Data loading + search                      | B     | Done (tests first: 8504f50)      | #26              |
-| 1.2 Auth + database                            | B     | In review (tests first: bcd2c38) | #27              |
-| 1.3 `compute_cost`                             | K     | Done                             | #22              |
-| 1.4 Validator V1–V5 (tests first)              | K     | Done                             | #23              |
-| 2.1 Groups + invites + caps on the DB          | B     | In review (tests first: 7114143) | #29              |
-| 2.2 The seven tools                            | K     | Done                             | #24              |
-| 2.3 Agent loop + limits (tests first)          | K     | Done                             | #25              |
-| 2.4 Anthropic client                           | K     | Done                             | #28              |
-| 2.5 Drafts, confirmations, Save (tests first)  | B     | In review (tests first: fdb2105) | feat/drafts-save |
-| 2.6 Web screens                                | B     | To do                            |                  |
-| 3.1 Agent command                              | K     | To do                            |                  |
-| 3.2 Committed run + `eval.mjs` report          | K     | To do                            |                  |
-| 3.3 Cost per plan with arithmetic              | K     | To do                            |                  |
-| 3.4 Deploy + checklist on the URL              | B     | To do                            |                  |
-| 3.5 Recording ≤ 5 min                          | B     | To do                            |                  |
-| 3.6 `PA3.md`                                   | K     | To do                            |                  |
-| 3.7 Self-assessment + AI-LOG review            | B + K | To do                            |                  |
-| 3.8 Tag `pa3`, zip, submit                     | K     | To do                            |                  |
+| Task                                           | Owner | Status                            | Evidence |
+| ---------------------------------------------- | ----- | --------------------------------- | -------- |
+| 0.1 Get `travel-eval/`                         | K     | Waiting: not published to us yet  |          |
+| 0.2 Railway service + volume + variables       | B     | To do                             |          |
+| 0.3 Setup PR (data, deps, Haiku, Never list)   | K     | Done                              | #20      |
+| 0.4 Interface stubs (schemas, cost, validator) | K     | Done                              | #21      |
+| 1.1 Data loading + search                      | B     | Done (tests first: 8504f50)       | #26      |
+| 1.2 Auth + database                            | B     | In review (tests first: bcd2c38)  | #27      |
+| 1.3 `compute_cost`                             | K     | Done                              | #22      |
+| 1.4 Validator V1–V5 (tests first)              | K     | Done                              | #23      |
+| 2.1 Groups + invites + caps on the DB          | B     | In review (tests first: 7114143)  | #29      |
+| 2.2 The seven tools                            | K     | Done                              | #24      |
+| 2.3 Agent loop + limits (tests first)          | K     | Done                              | #25      |
+| 2.4 Anthropic client                           | K     | Done                              | #28      |
+| 2.5 Drafts, confirmations, Save (tests first)  | B     | In review (tests first: fdb2105)  | #34      |
+| 2.6 Web screens                                | B     | To do                             |          |
+| 3.1 Agent command                              | K     | To do                             |          |
+| 3.2 Committed run + `eval.mjs` report          | K     | To do                             |          |
+| 3.3 Cost per plan with arithmetic              | K     | Done: $0.0061 average (Haiku 5.5) | #30, #31 |
+| 3.4 Deploy + checklist on the URL              | B     | To do                             |          |
+| 3.5 Recording ≤ 5 min                          | B     | To do                             |          |
+| 3.6 `PA3.md`                                   | K     | Draft merged: gaps marked TO FILL | #33      |
+| 3.7 Self-assessment + AI-LOG review            | B + K | To do                             |          |
+| 3.8 Tag `pa3`, zip, submit                     | K     | To do                             |          |
 
 ## How we stay in sync
 
@@ -72,7 +72,7 @@ Traps 3–9 go in the **Never** list of `CLAUDE.md` (task 0.3).
 | Topic             | Decision                                                                                                                                                                                                                                                                                                                                       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Place data        | The shared set `atp-data-export` (checked 24/11/2026, `places.json` 03/12/2026), copied into `data/` unchanged, with sha256 hashes in README and its name in PA3.md.                                                                                                                                                                           |
-| Model             | `claude-haiku-4-5-20251001` (Anthropic), replacing Sonnet 5.5 from PA#2 to fit the $5 cap. Changed in its own commit (`.env.example`, README, AI-LOG). Tests use only the fake model.                                                                                                                                                          |
+| Model             | `claude-haiku-5-5` (Anthropic Haiku 5.5), the client default. PA#2 named Sonnet 5.5; PA#3 first switched to `claude-haiku-4-5-20251001` for the $5 cap, then on 2026-12-08 to Haiku 5.5, about ten times cheaper per token ($0.0061 against $0.086 per plan, README). Tests use only the fake model.                                           |
 | Hosting           | **Railway Hobby** (~$5/month). One service: Express serves the API and the built frontend. SQLite on a Railway volume (`DATABASE_PATH=/data/app.db`). Deploys on push to `main`. Secrets in Railway variables. The 4 test accounts are seeded on boot if missing. Render free was rejected: it sleeps after 15 min and has no persistent disk. |
 | `travel-eval/`    | Not received yet. **We start without it.** Everything except the agent command's file formats, the weather file format and the committed run is independent of it. All format types live in one file, `src/eval/format.ts`, so adapting is a one-file change. V4 follows the brief until we can check it against `eval.mjs`.                   |
 | 90 s and 12 calls | One budget across phase A (propose) and phase B (build). The user's time between the two confirmations does not count. Written in README.                                                                                                                                                                                                      |
@@ -173,7 +173,7 @@ Every row is one branch → one PR → one part. _Tests first_ means: push the t
 | #   | Task                                                                                                                                                                                                                                                  | Owner | Done when                    |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------- |
 | 0.1 | Ask for `travel-eval/` (Classroom, course Facebook group). When it arrives, read the request, plan, tool-log and weather formats and the "Spending" section                                                                                           | K     | formats noted                |
-| 0.2 | Railway: Hobby plan, project from this repo (deploy on push to `main`), volume at `/data`, variables `ANTHROPIC_API_KEY`, `MODEL_NAME=claude-haiku-4-5-20251001`, `SESSION_SECRET`, `DATABASE_PATH=/data/app.db`, `NODE_ENV=production`               | B     | public URL answers `/health` |
+| 0.2 | Railway: Hobby plan, project from this repo (deploy on push to `main`), volume at `/data`, variables `ANTHROPIC_API_KEY`, `MODEL_NAME=claude-haiku-5-5` (or leave it empty), `SESSION_SECRET`, `DATABASE_PATH=/data/app.db`, `NODE_ENV=production`    | B     | public URL answers `/health` |
 | 0.3 | `chore/pa3-setup`: data into `data/` unchanged with hashes in README; `zod`, `@anthropic-ai/sdk`; `.env.example` adds `SESSION_SECRET=`, `DATABASE_PATH=`; model switched to Haiku (own commit); `CLAUDE.md` header → PA#3 and Never list → traps 3–9 | K     | merged                       |
 | 0.4 | Stub `schemas.ts`, `validatePlan`, `computeCost` with the agreed signatures                                                                                                                                                                           | K     | merged                       |
 

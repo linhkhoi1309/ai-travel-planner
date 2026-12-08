@@ -32,10 +32,24 @@ export interface Budget {
   toolCalls: number;
   ms: number;
   repairs: number;
+  /** Model calls and their tokens, for the cost of the plan (task 3.3). Not limits. */
+  modelCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** The sum of each call's cost (prices can depend on the request). */
+  costUsd: number;
 }
 
 export function newBudget(): Budget {
-  return { toolCalls: 0, ms: 0, repairs: 0 };
+  return {
+    toolCalls: 0,
+    ms: 0,
+    repairs: 0,
+    modelCalls: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    costUsd: 0,
+  };
 }
 
 function budgetLeft(budget: Budget): BudgetLeft {
@@ -58,6 +72,16 @@ export type RunLogRecord =
       ok: boolean;
       error?: string;
       ms: number;
+    }
+  | {
+      type: 'model';
+      runId: string;
+      phase: Phase;
+      seq: number;
+      ms: number;
+      inputTokens: number;
+      outputTokens: number;
+      costUsd: number;
     }
   | { type: 'repair'; runId: string; phase: Phase; round: number; problems: string[] }
   | { type: 'limit'; runId: string; phase: Phase; reason: LimitReason };
@@ -170,6 +194,7 @@ async function converse<T>(
     const remaining = allowedMs - elapsed();
     if (remaining <= 0) return stop('time');
 
+    const callStarted = clock.now();
     const abort = new AbortController();
     const cancel = clock.setTimeout(() => abort.abort(), remaining);
     let turn;
@@ -181,6 +206,20 @@ async function converse<T>(
     } finally {
       cancel();
     }
+    budget.modelCalls++;
+    budget.inputTokens += turn.usage?.inputTokens ?? 0;
+    budget.outputTokens += turn.usage?.outputTokens ?? 0;
+    budget.costUsd += turn.usage?.costUsd ?? 0;
+    log({
+      type: 'model',
+      runId,
+      phase,
+      seq: budget.modelCalls,
+      ms: clock.now() - callStarted,
+      inputTokens: turn.usage?.inputTokens ?? 0,
+      outputTokens: turn.usage?.outputTokens ?? 0,
+      costUsd: turn.usage?.costUsd ?? 0,
+    });
     if (elapsed() >= allowedMs) return stop('time');
     messages.push({ role: 'assistant', turn });
 
