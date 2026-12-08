@@ -191,3 +191,19 @@ Asked for: the seven agent tools, tests first: each refuses `userId`/`groupId` i
 Kept: 61 tests committed first (3b63373, all red), then the code, with no test changed. Every input is a zod `strictObject`, so `userId`, `groupId`, a `total_vnd` or a `members` list from the model is refused by name, and the JSON Schema sent to the model has `additionalProperties: false`. The user, the group, the members and their budgets come only from `ToolContext`, which the backend builds from the session. Names, emails and user ids stay in that context; `get_profile`, `compute_cost` and `validate_plan` only ever see `member_1…n`. A bad call comes back as a tool error, never an exception, so the loop (task 2.3) can count it toward the 12.
 Changed: the assistant's first draft of the "drops incomplete places" test gave all three incomplete places no menu, so the test would have passed with only the menu check; the places missing hours or a ticket price now have menu items, so each is dropped for its own reason. `get_travel_time` takes one object (`from_id` + `to_id`, or `ids`) with a refinement instead of a union of two objects, because the tool API expects an object at the top of each input schema.
 Rejected: writing the place filters inside `search_places`. That is Bao's search (task 1.1); the tool calls the search from the context and only drops incomplete places and caps the result at 20, so search and the agent cannot disagree on "open at".
+
+## 2026-12-08 — review and merge of PRs #19–#24 (Bao)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools) and merge it.
+Kept: one review per PR, after the four checks ran bare on the top of the stack (227 tests) and the sha256 of each file in `data/` matched the README table. Each PR was brought up to date with `main` by a merge (`gh pr update-branch`), never a rebase, and merged with a merge commit, so the tests-first commits stay in the history (criterion 6).
+Changed: merging #20 with `--delete-branch` deleted the base branch of #21, and GitHub closed #21 instead of retargeting it. The branch was recreated at the same commit, #21 reopened and pointed at `main`, and the rest of the stack was merged with each base retargeted by hand before its base branch was touched. Review note left on #21: the schedule's `HH:MM` stops at 23:59, so a stop that runs past midnight has to start on the next date.
+Rejected: `gh pr merge --admin` to skip the "branch is behind" block on #20. The block is branch protection working; the branch was updated and CI re-ran instead.
+
+## 2026-12-08 — data loading and search (Bao, task 1.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: `loadData()` for `data/`, place search, `GET /v1/places` and `GET /v1/places/:id`, tests first.
+Kept: 27 tests committed first (8504f50, red), then the code, with no test changed. `searchPlaces()` is one function behind both the route and the `search_places` tool, and "open at" uses Khoi's `src/data/hours.ts`, so the screens and the agent read a midday break and a 26:00 close the same way. Travel times are looked up through `place_ids`, as `data/README.md` says, and a test pins the 0 m / 3 min pair in one building.
+Changed: the first plan filtered incomplete places inside the search. That would hide them from people browsing, and the tool already drops them; the search now keeps them and a test checks both sides (listed by the route, never returned by the tool). `createApp()` loads `data/` once per process instead of on every call, because the contract tests build an app per test.
+Rejected: an `express.json()` in front of the new router. Search reads only the query string; the PA#2 rule about the spending-cap route still holds.
