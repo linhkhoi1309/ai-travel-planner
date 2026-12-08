@@ -3,8 +3,8 @@
 //
 //   node --env-file=.env --import tsx src/cli/try-agent.ts [YYYY-MM-DD]
 //
-// Two made-up members, the real place data, no live forecast (the rain rule
-// is skipped: every date counts as outside the forecast). Confirmation 1
+// Two made-up members, the real place data and the live Open-Meteo forecast
+// (dates more than 7 days ahead are outside it, so V5 does not apply). Confirmation 1
 // accepts every candidate, as the agent command will. The run log goes to
 // logs/runs/<runId>.jsonl (gitignored); the key is never printed or logged.
 /* eslint-disable no-console -- a command-line script prints its result */
@@ -16,9 +16,7 @@ import { systemClock } from '../agent/model.js';
 import type { ToolContext } from '../agent/tools/context.js';
 import { loadData } from '../data/load.js';
 import { searchPlaces } from '../places/search.js';
-
-// Haiku 4.5 list prices, USD per million tokens.
-const USD_PER_MTOK = { input: 1, output: 5 };
+import { createForecastProvider } from '../weather/openMeteo.js';
 
 const model = createModelClient();
 if (!model) {
@@ -53,7 +51,7 @@ const ctx: ToolContext = {
   ],
   groupTotalVnd: 600_000,
   data,
-  weather: { rainChance: () => null, isHoliday: () => false },
+  weather: await createForecastProvider().get(),
   searchPlaces: (filters) => searchPlaces(data, filters),
 };
 
@@ -91,12 +89,13 @@ if (a.result) {
   if (b.problems.length > 0) console.log('  problems:', b.problems);
 }
 
-const { calls, inputTokens, outputTokens } = model.usage;
-const usd = (inputTokens * USD_PER_MTOK.input + outputTokens * USD_PER_MTOK.output) / 1_000_000;
+// From the loop's budget: the same counter the run log's model records come from (cost = sum of each call's cost).
+const { modelCalls, inputTokens, outputTokens } = budget;
+const usd = budget.costUsd;
 console.log(
   `budget: ${budget.toolCalls} tool calls, ${(budget.ms / 1000).toFixed(1)} s, ${budget.repairs} repairs`,
 );
 console.log(
-  `usage: ${calls} model calls, ${inputTokens} in + ${outputTokens} out tokens ≈ $${usd.toFixed(4)}`,
+  `usage: ${model.model}, ${modelCalls} model calls, ${inputTokens} in + ${outputTokens} out tokens = $${usd.toFixed(6)}`,
 );
 console.log(`log: ${logFile}`);

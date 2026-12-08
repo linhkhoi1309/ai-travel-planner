@@ -56,12 +56,29 @@ Check them with `sha256sum data/*`.
 
 ## Model and spending cap
 
-|                           |                                                                                                                                                                                                                                                             |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider and model        | Anthropic, Claude Haiku 4.5 (`MODEL_NAME=claude-haiku-4-5-20251001`). Chosen in PA#3 over Sonnet 5.5, named in PA#2, so that development, the deployment and the committed eval run fit the $5 cap                                                          |
-| Spending cap              | **$5 per month**, as the organization's monthly spend limit in the Anthropic Console (it also applies to the workspace that holds the key). The account is prepaid with $5 of credit and auto-reload is off, so API requests stop when the balance runs out |
-| Where the key lives       | `ANTHROPIC_API_KEY` in the backend's local `.env` only. Never in the browser bundle, the repository, a log or CI                                                                                                                                            |
-| Cost of one plan          | Not measured yet. We measure it from the token usage of the committed PA#3 run and write it here and in `AI-LOG.md`, with the arithmetic                                                                                                                    |
-| What is sent to the model | Only places and interests, never names or email addresses (brief, section 3)                                                                                                                                                                                |
+|                           |                                                                                                                                                                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider and model        | Anthropic, Claude Haiku 5.5 (`claude-haiku-5-5`, the default; `MODEL_NAME` overrides it). Chosen in PA#3 over Sonnet 5.5 (named in PA#2) and then Haiku 4.5, because it is about ten times cheaper per token than Haiku 4.5 and built valid plans with fewer tool calls |
+| Spending cap              | **$5 per month**, as the organization's monthly spend limit in the Anthropic Console (it also applies to the workspace that holds the key). The account is prepaid with $5 of credit and auto-reload is off, so API requests stop when the balance runs out             |
+| Where the key lives       | `ANTHROPIC_API_KEY` in the backend's local `.env` only. Never in the browser bundle, the repository, a log or CI                                                                                                                                                        |
+| Cost of one plan          | **About $0.0061** on average over three real plans on Haiku 5.5 (Haiku 4.5: about $0.086). Measured from the token usage the API reports, priced per call; see "Cost of one plan" below                                                                                 |
+| What is sent to the model | Only places and interests, never names or email addresses (brief, section 3)                                                                                                                                                                                            |
 
-There is no model client in PA#2. When one is added, unit and contract tests mock it and never call a real model (`CLAUDE.md`, Never).
+Unit tests never call a real model: they use a scripted fake client and a manual clock (`CLAUDE.md`, Never). The real client (`src/agent/anthropic.ts`) is created only when `ANTHROPIC_API_KEY` is set, and no test imports it.
+
+### Cost of one plan
+
+One plan is phase A (propose) and phase B (build) of one request. The token counts are the `usage` the API returns on each call. The client prices each call (`src/agent/pricing.ts`), and the agent loop adds the calls up and writes one `model` record per call, with its tokens and cost, to the run log (`logs/runs/<runId>.jsonl`). Each call is priced on its own because Haiku 5.5's price depends on the request: **$0.10 per million input tokens and $0.50 per million output tokens for a prompt of up to 100,000 tokens**, $0.50 and $2.50 above that. Our largest prompt was 12,123 tokens, so every call below is in the lower tier, and the plan's cost is its total tokens at that price.
+
+Three plans run on 2026-12-08 with `src/cli/try-agent.ts` (a group of two, caps 400,000 and 250,000 VND, total 600,000; all three valid, no repair):
+
+| Date of the plan | Model calls | Tool calls | Input tokens | Output tokens | Cost                                                                          |
+| ---------------- | ----------- | ---------- | ------------ | ------------- | ----------------------------------------------------------------------------- |
+| Sat 2026-12-12   | 8           | 7          | 50,385       | 5,050         | 50,385 × $0.10/M + 5,050 × $0.50/M = $0.0050385 + $0.0025250 = **$0.0075635** |
+| Sun 2026-12-13   | 6           | 6          | 35,964       | 5,678         | 35,964 × $0.10/M + 5,678 × $0.50/M = $0.0035964 + $0.0028390 = **$0.0064354** |
+| Wed 2026-12-16   | 5           | 5          | 22,233       | 4,257         | 22,233 × $0.10/M + 4,257 × $0.50/M = $0.0022233 + $0.0021285 = **$0.0043518** |
+| **Average**      |             |            | 36,194       | 4,995         | ($0.0075635 + $0.0064354 + $0.0043518) / 3 = $0.0183507 / 3 = **$0.0061169**  |
+
+Output tokens include Haiku 5.5's thinking, which is on by default and billed as output. Every model call sends the whole conversation again, so each extra call costs more than the one before. At the average, the $5 cap pays for about 800 plans. This table will be updated with the committed eval run (task 3.2).
+
+**Before the switch, on Haiku 4.5** ($1 / $5 per million tokens), the same three dates cost $0.055005, $0.154861 (one repair, 11 model calls) and $0.048290: an average of $0.258156 / 3 = $0.086052 per plan, about 14 times the Haiku 5.5 average.

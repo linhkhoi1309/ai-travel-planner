@@ -459,3 +459,68 @@ describe('the spending limit given to phase B', () => {
     expect(first(b.model)).toMatchObject({ per_person_limit_vnd: 100_000 });
   });
 });
+
+describe('token usage per plan (task 3.3)', () => {
+  const withUsage = (turn: ModelTurn, inputTokens: number, outputTokens: number): ModelTurn => ({
+    ...turn,
+    usage: { inputTokens, outputTokens },
+  });
+
+  it('adds up the tokens of every model call into the shared budget, across both phases', async () => {
+    const a = setup([
+      withUsage(toolCall('get_profile'), 1_000, 50),
+      withUsage(final(PROPOSAL), 2_000, 400),
+    ]);
+    const budget = newBudget();
+    await propose(REQUEST, a.ctx, a.deps, budget);
+    const b = setup([withUsage(final(VALID), 3_000, 300)]);
+    const out = await build(buildInput(), b.ctx, b.deps, budget);
+
+    expect(out.budget).toMatchObject({ modelCalls: 3, inputTokens: 6_000, outputTokens: 750 });
+  });
+
+  it('writes one model record per call to the run log, with its tokens', async () => {
+    const { log, deps, ctx } = setup([
+      withUsage(toolCall('get_profile'), 1_000, 50),
+      withUsage(final(PROPOSAL), 2_000, 400),
+    ]);
+
+    await propose(REQUEST, ctx, deps, newBudget());
+
+    expect(log.filter((r) => r.type === 'model')).toEqual([
+      expect.objectContaining({
+        runId: 'run_test',
+        phase: 'propose',
+        inputTokens: 1_000,
+        outputTokens: 50,
+      }),
+      expect.objectContaining({ inputTokens: 2_000, outputTokens: 400 }),
+    ]);
+  });
+
+  it('counts a call with no usage reported as zero tokens', async () => {
+    const { deps, ctx } = setup([final(PROPOSAL)]);
+
+    const out = await propose(REQUEST, ctx, deps, newBudget());
+
+    expect(out.budget).toMatchObject({ modelCalls: 1, inputTokens: 0, outputTokens: 0 });
+  });
+});
+
+describe('cost per plan from the cost of each call (prices can depend on the request)', () => {
+  it('adds up each call cost the client reports, into the budget and the model records', async () => {
+    const priced = (turn: ModelTurn, costUsd: number): ModelTurn => ({
+      ...turn,
+      usage: { inputTokens: 10, outputTokens: 1, costUsd },
+    });
+    const { log, deps, ctx } = setup([
+      priced(toolCall('get_profile'), 0.001),
+      priced(final(PROPOSAL), 0.0025),
+    ]);
+
+    const out = await propose(REQUEST, ctx, deps, newBudget());
+
+    expect(out.budget.costUsd).toBeCloseTo(0.0035, 9);
+    expect(log.filter((r) => r.type === 'model').map((r) => r.costUsd)).toEqual([0.001, 0.0025]);
+  });
+});

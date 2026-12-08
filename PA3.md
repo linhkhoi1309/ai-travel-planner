@@ -1,0 +1,110 @@
+# PA#3: Prototype with the LLM feature running
+
+AI Travel Planner, CSC13114, class 23KTPM1. Team: Nguyen Hoang Gia Bao (23127157), Luong Linh Khoi (23127396). Submitted from the `pa3` tag.
+
+> **Draft.** Every line marked **⏳ TO FILL** must be replaced before the `pa3` tag. Search this file for `TO FILL`; it must find nothing at submission.
+
+## 1. The deployment and the test accounts
+
+- **URL:** ⏳ TO FILL (task 3.4, Bao): the Railway URL.
+- **Test accounts:** four members of one group. They hold no real data. Anyone who reads this repository can sign in with them.
+
+| Member | Email                 | Password   | In group                       |
+| ------ | --------------------- | ---------- | ------------------------------ |
+| 1      | ⏳ TO FILL (task 3.4) | ⏳ TO FILL | ⏳ TO FILL (group name, total) |
+| 2      | ⏳ TO FILL            | ⏳ TO FILL | same group                     |
+| 3      | ⏳ TO FILL            | ⏳ TO FILL | same group                     |
+| 4      | ⏳ TO FILL            | ⏳ TO FILL | same group                     |
+
+**Spending, given that the accounts are public.** The model key is limited to **$5 per month** in the Anthropic Console, on a $5 prepaid balance with auto-reload off, so API calls stop when it runs out (README, "Model and spending cap"). One plan costs about $0.0061 on Claude Haiku 5.5, so the cap covers about 800 plans. Each plan is also bounded in code by 12 tool calls, 90 seconds and 2 repair rounds.
+
+## 2. The place data
+
+The shared set **`atp-data-export`**, published by the product owners: 150 places checked on 24/11/2026 (`places.json` dated 03/12/2026), 602 menu items and the motorbike travel-time matrix. It is in [`data/`](data/), byte for byte as published, with each file's sha256 in [README](README.md#place-data). The data is never sent to the model as a list: the model reaches it only through the seven tools.
+
+## 3. The agent command and the committed run
+
+- **Command:** ⏳ TO FILL (task 3.1, Khoi): `npm run agent -- --data data/ --requests <file> --out runs/<date>/`. It reads the weather from the data folder, not the live forecast.
+- **Committed run:** ⏳ TO FILL (task 3.2, Khoi): `runs/<date>/` with `plans.jsonl`, `tool-log.jsonl` and the `eval.mjs` report.
+- **Result reported by `eval.mjs`:** ⏳ TO FILL.
+- **Requests:** ⏳ TO FILL: the published dev set, or our own requests if it is not published (at least 5, including a group with different caps, a closed weekday and an outdoor place).
+
+## 4. The screen recording
+
+⏳ TO FILL (task 3.5, Bao): a link to a recording of up to 5 minutes, showing one group plan from the request to Save on the deployment.
+
+## 5. How the rules are met
+
+### The limits, and how the 90 seconds are counted
+
+The limits are constants enforced in [`src/agent/loop.ts`](src/agent/loop.ts), never only in a prompt:
+
+| Limit               | Enforced where                                                                                                                                         | Test (fake model, manual clock, no network)           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| **12 tool calls**   | Checked before each tool runs; a failed call counts. A 13th call is never run, even when one model turn asks for 13.                                   | `tests/agent.loop.test.ts`, "the 12 tool calls limit" |
+| **90 seconds**      | Every model call gets an `AbortSignal` for the time left, so a call that hangs is aborted at the deadline; the clock is also checked after every call. | "the 90 seconds limit"                                |
+| **2 repair rounds** | Checked before each repair message. A schema failure, a missing pinned place and a validator violation each cost one round.                            | "phase B: build", "phase A: propose"                  |
+
+**One budget for one plan.** Phase A (proposing candidates) and phase B (building the schedule) share the 12 calls and the 90 seconds. The time the user spends on confirmation 1, between the two phases, is not counted: the clock runs only while the agent works. Each phase starts by telling the model what is left of the budget. When a limit is reached, the loop stops and returns the best draft so far (the one with the fewest problems) with `limitReached`, and the draft stays private: Save still runs the validator.
+
+### The seven tools
+
+`get_profile`, `search_places`, `get_menu`, `get_travel_time`, `get_weather`, `compute_cost`, `validate_plan` ([`src/agent/tools/`](src/agent/tools/)):
+
+- Every input is a closed zod object. A `userId`, `groupId`, member list or total sent by the model is refused by name, and the JSON Schema the model receives has `additionalProperties: false`. The user, the group and the budgets come only from the session (`ToolContext`).
+- The model sees members only as `member_1…member_n`. Names, emails and user ids never reach it; a test checks every request sent to the model in both phases.
+- Money is added up only by `compute_cost` ([`src/cost.ts`](src/cost.ts)). A total or per-person cost in the model's output is dropped by the schema and never used. The ticket is a menu item, so `ticket_price_vnd` is never added on top.
+- `search_places` never offers a place with no opening hours, no ticket price or no menu.
+- `get_weather` and the rain rule use the live Open-Meteo forecast on the deployment ([`src/weather/openMeteo.ts`](src/weather/openMeteo.ts)). With no forecast available, the forecast provider throws instead of reporting dry weather, and ⏳ TO FILL (task 2.5): the agent routes answer 503.
+
+### The two confirmations and Save
+
+⏳ TO FILL (tasks 2.5 and 2.6, Bao): the routes and screens as built. Planned: confirmation 1 pins or removes candidates (`POST /v1/drafts/:id/confirm-places`; phase B answers 409 before it). In code, a removed place is dropped from the schedule and a missing pinned place is sent back to the model as a repair (`build()` in `src/agent/loop.ts`). Confirmation 2 is the user reviewing and editing the schedule and the spending per person, then Save. Before Save, every draft endpoint answers **404** to anyone but its owner, and `GET /v1/groups/:id/plans` lists only saved plans. Saving twice returns the same plan.
+
+### The validator
+
+[`src/validator/`](src/validator/) runs the five checks of brief section 3 in the backend. The agent calls it as `validate_plan`, and Save runs it again, also on a schedule the user edited. The model's output passes a zod schema ([`src/agent/schemas.ts`](src/agent/schemas.ts)) before the validator sees it. The validator returns `violations: [{ rule, stop, detail }]`, each naming its rule; ⏳ TO FILL (task 2.5): at Save, a refused schedule is answered `422` with that list.
+
+| Rule               | Refuses                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `V1_EXISTS`        | an invented place, an invented item, an item from another place's menu                      |
+| `V2_OPENING_HOURS` | a stop outside one opening period of that day (a close after 24:00 covers the next morning) |
+| `V3_TRAVEL_TIME`   | a gap shorter than the motorbike time, in the direction travelled                           |
+| `V4_SPENDING`      | a member above their own amount or the lowest cap in the group; the group above its total   |
+| `V5_RAIN`          | an outdoor stop in an hour above 60% chance of rain, within the 7-day forecast              |
+
+The rain rule is proven with a fixed weather file (`tests/fixtures/weather.fixed.json`), whatever the live forecast says. V4 follows the brief's reading; ⏳ TO FILL: confirm it matches `eval.mjs` once `travel-eval/` is published.
+
+### Groups and spending caps
+
+A group has a total; members join by an invite link; each member sets a cap for themselves only. **Changing another member's cap is refused with `403 not-your-cap`**, the status our contract names ([`docs/contract/spending-cap.md`](docs/contract/spending-cap.md)). A non-member gets `404 group-not-found`, as for an unknown group.
+
+## 6. Model and cost
+
+Anthropic **Claude Haiku 5.5** (`claude-haiku-5-5`), called only from the backend. The key lives in the backend's environment and never in the browser bundle. One plan costs **about $0.0061** on average over three real plans, at $0.10 per million input tokens and $0.50 per million output tokens. The arithmetic is in [README, "Cost of one plan"](README.md#cost-of-one-plan) and [AI-LOG.md](AI-LOG.md).
+
+## 7. Tests first: where to look
+
+Each part's tests landed in a commit before its code, and no test was changed in the commit that made it pass. The history is merged with merge commits, never rebased.
+
+| Part                                    | Tests commit                                                  | Then the code |
+| --------------------------------------- | ------------------------------------------------------------- | ------------- |
+| Schemas for the model's output          | `b6a794a`                                                     | task 0.4      |
+| `compute_cost`                          | `7ab972f`                                                     | task 1.3      |
+| **Validator V1–V5**                     | `f578644`                                                     | task 1.4      |
+| Search and data loading                 | `8504f50`                                                     | task 1.1      |
+| Sign-in and the database                | `bcd2c38`                                                     | task 1.2      |
+| Groups, invites, caps                   | `7114143`                                                     | task 2.1      |
+| The seven tools                         | `3b63373`                                                     | task 2.2      |
+| **The agent loop and the three limits** | `a04d482`                                                     | task 2.3      |
+| The Anthropic client                    | `fcd14cd`, `316e5ee`, `e1a60ff`                               | task 2.4      |
+| Cost per plan                           | `67eb4f5`, `658c95e`                                          | task 3.3      |
+| Live forecast                           | `f0f601d`                                                     | `get_weather` |
+| ⏳ TO FILL                              | drafts, confirmations and Save (2.5); the agent command (3.1) |               |
+
+## 8. What we did not manage
+
+⏳ TO FILL at submission. Known so far:
+
+- Lunar public holidays (Tết, Hùng Kings' Day) are not marked by `get_weather`'s `is_holiday`; only the fixed-date holidays are.
+- No rate limit on sign-in yet (noted for PA#4).
