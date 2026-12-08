@@ -159,3 +159,11 @@ Asked for: the PA#3 plan (`docs/PLAN.md`, PR #19), then the setup PR: the shared
 Kept: the data copied from the published `atp-data-export` zip, with each file's sha256 in README matching the zip's. Haiku 4.5 (`claude-haiku-4-5-20251001`) instead of Sonnet 5.5, so the $5 cap covers development, the deployment and the committed run. Railway Hobby with a volume for SQLite, because Render's free tier sleeps after 15 minutes and has no persistent disk, and the PA#4 red team attacks this deployment.
 Changed: the repo's `* text=auto eol=lf` rule (added in PA#2 for Prettier) would let git rewrite line endings in published files, which breaks the "byte for byte" check on `eval.mjs` and the data. `data/**` and `eval/**` are now `-text` and skipped by Prettier. The assistant first reported the data files as CRLF from `grep -c $'\r'`; `od -c` and `git ls-files --eol` showed they are LF, so the `.gitattributes` comment no longer claims CRLF.
 Rejected: waiting for `travel-eval/` before starting. Only the agent command's formats and the committed run depend on it; the plan marks those two tasks.
+
+## 2026-12-07 — agent interface: schemas and stubs (Khoi, task 0.4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the interface between Khoi's and Bao's parts: zod schemas for the model's proposal and schedule, the data types, the plan context, and stubs of `computeCost` and `validatePlan`.
+Kept: the schema tests committed first (red), then the schemas. Members appear only as `member_1…n` in the schemas, so a name in a score is refused. The rule ids `V1_EXISTS`…`V5_RAIN` with one sentence each, for the 422 responses.
+Changed: the model-output schemas drop unknown keys instead of refusing them (`.strict()`). A test checks that a `total_vnd` or `cost_vnd` from the model disappears after parsing, so a model total can never be used; refusing it would only cost a repair round. Tool _inputs_ will stay `.strict()` (task 2.2), where an unknown key like `userId` must be refused.
+Rejected: stubs that return `{ ok: true }` so Bao's Save route could be wired early. A stub that passes everything could ship by mistake; both stubs throw until tasks 1.3 and 1.4.
