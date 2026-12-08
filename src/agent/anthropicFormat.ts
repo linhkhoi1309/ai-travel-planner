@@ -11,6 +11,10 @@ export function toAnthropicMessages(messages: ChatMessage[]): MessageParam[] {
       case 'user':
         return { role: 'user', content: m.text };
       case 'assistant':
+        if (m.turn.raw) {
+          // The blocks exactly as the API sent them, so thinking blocks go back with their signatures.
+          return { role: 'assistant', content: m.turn.raw as MessageParam['content'] };
+        }
         return {
           role: 'assistant',
           content:
