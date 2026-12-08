@@ -3,8 +3,8 @@
 //
 //   node --env-file=.env --import tsx src/cli/try-agent.ts [YYYY-MM-DD]
 //
-// Two made-up members, the real place data, no live forecast (the rain rule
-// is skipped: every date counts as outside the forecast). Confirmation 1
+// Two made-up members, the real place data and the live Open-Meteo forecast
+// (dates more than 7 days ahead are outside it, so V5 does not apply). Confirmation 1
 // accepts every candidate, as the agent command will. The run log goes to
 // logs/runs/<runId>.jsonl (gitignored); the key is never printed or logged.
 /* eslint-disable no-console -- a command-line script prints its result */
@@ -16,6 +16,7 @@ import { systemClock } from '../agent/model.js';
 import type { ToolContext } from '../agent/tools/context.js';
 import { loadData } from '../data/load.js';
 import { searchPlaces } from '../places/search.js';
+import { createForecastProvider } from '../weather/openMeteo.js';
 
 const model = createModelClient();
 if (!model) {
@@ -50,7 +51,7 @@ const ctx: ToolContext = {
   ],
   groupTotalVnd: 600_000,
   data,
-  weather: { rainChance: () => null, isHoliday: () => false },
+  weather: await createForecastProvider().get(),
   searchPlaces: (filters) => searchPlaces(data, filters),
 };
 
