@@ -506,3 +506,21 @@ describe('token usage per plan (task 3.3)', () => {
     expect(out.budget).toMatchObject({ modelCalls: 1, inputTokens: 0, outputTokens: 0 });
   });
 });
+
+describe('cost per plan from the cost of each call (prices can depend on the request)', () => {
+  it('adds up each call cost the client reports, into the budget and the model records', async () => {
+    const priced = (turn: ModelTurn, costUsd: number): ModelTurn => ({
+      ...turn,
+      usage: { inputTokens: 10, outputTokens: 1, costUsd },
+    });
+    const { log, deps, ctx } = setup([
+      priced(toolCall('get_profile'), 0.001),
+      priced(final(PROPOSAL), 0.0025),
+    ]);
+
+    const out = await propose(REQUEST, ctx, deps, newBudget());
+
+    expect(out.budget.costUsd).toBeCloseTo(0.0035, 9);
+    expect(log.filter((r) => r.type === 'model').map((r) => r.costUsd)).toEqual([0.001, 0.0025]);
+  });
+});

@@ -26,3 +26,21 @@ describe('costUsd', () => {
     );
   });
 });
+
+describe('Haiku 5.5: priced per request by prompt length', () => {
+  it('uses $0.10 / $0.50 per million for a prompt of up to 100,000 tokens', () => {
+    // 100,000 × $0.10/M + 1,000 × $0.50/M = $0.0100 + $0.0005 = $0.0105
+    expect(costUsd('claude-haiku-5-5', { inputTokens: 100_000, outputTokens: 1_000 })).toBeCloseTo(
+      0.0105,
+      9,
+    );
+  });
+
+  it('uses $0.50 / $2.50 per million, on input and output, for a prompt over 100,000 tokens', () => {
+    // 100,001 × $0.50/M + 1,000 × $2.50/M = $0.0500005 + $0.0025 = $0.0525005
+    expect(costUsd('claude-haiku-5-5', { inputTokens: 100_001, outputTokens: 1_000 })).toBeCloseTo(
+      0.0525005,
+      9,
+    );
+  });
+});

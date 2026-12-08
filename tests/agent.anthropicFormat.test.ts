@@ -114,3 +114,25 @@ describe('fromAnthropicMessage', () => {
     });
   });
 });
+
+describe('replaying what the model sent', () => {
+  it("sends an assistant turn's original content blocks back unchanged, thinking included", () => {
+    const raw = [
+      { type: 'thinking', thinking: 'I should read the profile first.', signature: 'sig-abc' },
+      { type: 'tool_use', id: 'toolu_1', name: 'get_profile', input: {} },
+    ];
+
+    expect(
+      toAnthropicMessages([
+        {
+          role: 'assistant',
+          turn: {
+            kind: 'tool_calls',
+            calls: [{ id: 'toolu_1', name: 'get_profile', input: {} }],
+            raw,
+          },
+        },
+      ]),
+    ).toEqual([{ role: 'assistant', content: raw }]);
+  });
+});
