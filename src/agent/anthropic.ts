@@ -1,0 +1,53 @@
+// The real model client: Anthropic Messages API with tool use. Built only
+// when ANTHROPIC_API_KEY is set (createModelClient); tests never import this
+// file and use the scripted fake instead. The key stays in the backend.
+import Anthropic from '@anthropic-ai/sdk';
+import { fromAnthropicMessage, toAnthropicMessages, toAnthropicTools } from './anthropicFormat.js';
+import type { ModelClient, ModelRequest, ModelTurn } from './model.js';
+
+export const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
+/** Enough for a proposal of 12 candidates or a full-day schedule. */
+const MAX_TOKENS = 4096;
+
+export interface TokenUsage {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export class AnthropicClient implements ModelClient {
+  private readonly client: Anthropic;
+  readonly model: string;
+  /** Tokens used by every call of this client, for the cost per plan (task 3.3). */
+  readonly usage: TokenUsage = { calls: 0, inputTokens: 0, outputTokens: 0 };
+
+  constructor(options: { apiKey: string; model?: string | undefined }) {
+    // No SDK retries: a retry would spend the 90 seconds the loop is counting.
+    this.client = new Anthropic({ apiKey: options.apiKey, maxRetries: 0 });
+    this.model = options.model || DEFAULT_MODEL;
+  }
+
+  async complete(req: ModelRequest): Promise<ModelTurn> {
+    const response = await this.client.messages.create(
+      {
+        model: this.model,
+        max_tokens: MAX_TOKENS,
+        system: req.system,
+        messages: toAnthropicMessages(req.messages),
+        tools: toAnthropicTools(req.tools),
+      },
+      { signal: req.signal },
+    );
+    this.usage.calls++;
+    this.usage.inputTokens += response.usage.input_tokens;
+    this.usage.outputTokens += response.usage.output_tokens;
+    return fromAnthropicMessage(response);
+  }
+}
+
+/** The real client from the environment, or null when no key is set (the app then has no agent). */
+export function createModelClient(env: NodeJS.ProcessEnv = process.env): AnthropicClient | null {
+  const apiKey = env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+  return new AnthropicClient({ apiKey, model: env.MODEL_NAME });
+}
