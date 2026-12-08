@@ -39,7 +39,7 @@ Last updated: 2026-12-08 by Khoi.
 | 3.3 Cost per plan with arithmetic              | K     | In review: $0.086 average        | #30      |
 | 3.4 Deploy + checklist on the URL              | B     | To do                            |          |
 | 3.5 Recording ≤ 5 min                          | B     | To do                            |          |
-| 3.6 `PA3.md`                                   | K     | To do                            |          |
+| 3.6 `PA3.md`                                   | K     | Draft: gaps marked TO FILL       | #33      |
 | 3.7 Self-assessment + AI-LOG review            | B + K | To do                            |          |
 | 3.8 Tag `pa3`, zip, submit                     | K     | To do                            |          |
 
