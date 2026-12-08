@@ -175,3 +175,11 @@ Asked for: `computeCost`, tests first, plus a small fixture data set the validat
 Kept: the 14 tests committed first (all red), then the code, with no test changed. The fixture (`tests/fixtures/placeData.ts`) has a place with a ticket that is also a menu item, a midday break, a bar open until 26:00, an outdoor park and a place closed on Monday, so the validator tests in task 1.4 can use the same data.
 Changed: the interface comment from task 0.4 said a member's limit is the lowest of "their amount, their own cap and the lowest cap in the group". A member's own cap can never be below the group's lowest cap, so the comment now says what the code does: the lower of their amount and the lowest cap.
 Rejected: skipping an unknown item and adding up the rest. That would make the plan come in low (the brief's "old menu price" failure: over budget in the middle of the trip). `computeCost` throws a `CostError` naming the item instead; the validator reports it as `V1_EXISTS`.
+
+## 2026-12-07 — the validator, V1–V5 (Khoi, task 1.4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: `validatePlan` with the five rules of brief section 3, all rule tests in one commit before the code.
+Kept: 33 tests committed first (f578644, all red), then the code, with no test changed. The opening-hours logic lives in `src/data/hours.ts` so search ("open at", task 1.1) and V2 read hours the same way. A stop must fit inside **one** period, so a stop from 10:30 to 14:30 at a place open 06:00–11:00 and 14:00–20:00 is refused even though both ends are inside opening hours. A close past 24:00 also covers the next morning (Saturday 17:00–26:00 covers Sunday 01:00). The fixed forecast `tests/fixtures/weather.fixed.json` proves V5 without the live forecast, as the rubric asks.
+Changed: the check of V4 is skipped when V1 fails. `computeCost` throws on an unknown item, so running V4 anyway would turn a `V1_EXISTS` violation into a crash of the whole validation; a test checks that an invented item gives a violation, not an exception.
+Rejected: stopping at the first violation. The agent repairs at most twice, so it needs every violation at once. Also rejected: the assistant's first check of the real data hung, because a stray `cat > "$TMPDIR/…"` with `TMPDIR` unset waited on input; it was stopped and re-run without it.
