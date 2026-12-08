@@ -14,3 +14,9 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# local SQLite database (Railway keeps it on a volume) and agent run logs
+*.db
+*.db-wal
+*.db-shm
+logs/
