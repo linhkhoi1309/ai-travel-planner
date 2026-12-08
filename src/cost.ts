@@ -1,7 +1,12 @@
 // compute_cost: the only place money is added up (brief section 3). Plain code,
-// no model. Implemented in task 1.3; this is the agreed interface (task 0.4).
+// no model.
 import type { Stop } from './agent/schemas.js';
 import type { PlanContext } from './plan/context.js';
+
+/** A place or item that does not exist, or an item from another place's menu. */
+export class CostError extends Error {
+  override name = 'CostError';
+}
 
 export interface StopCost {
   place_id: string;
@@ -13,7 +18,7 @@ export interface StopCost {
 export interface MemberSpending {
   member: string;
   spentVnd: number;
-  /** The lowest of the member's own amount, their cap and the lowest cap in the group; null if none applies. */
+  /** The lower of the member's own amount and the lowest cap in the group (their own cap is never lower than that); null if neither applies. */
   limitVnd: number | null;
 }
 
@@ -37,7 +42,45 @@ export function computeCost(
   stops: Pick<Stop, 'place_id' | 'item_ids'>[],
   ctx: PlanContext,
 ): CostBreakdown {
-  void stops;
-  void ctx;
-  throw new Error('computeCost is not implemented yet (task 1.3)');
+  const costs = stops.map((stop): StopCost => {
+    if (!ctx.data.places.has(stop.place_id)) {
+      throw new CostError(`unknown place ${stop.place_id}`);
+    }
+    const items = stop.item_ids.map((itemId) => {
+      const item = ctx.data.menuItems.get(itemId);
+      if (!item) throw new CostError(`unknown item ${itemId}`);
+      if (item.place_id !== stop.place_id) {
+        throw new CostError(
+          `item ${itemId} is on the menu of ${item.place_id}, not of ${stop.place_id}`,
+        );
+      }
+      return { item_id: item.item_id, price_vnd: item.price_vnd };
+    });
+    return {
+      place_id: stop.place_id,
+      items,
+      perPersonVnd: items.reduce((sum, i) => sum + i.price_vnd, 0),
+    };
+  });
+
+  const perPersonVnd = costs.reduce((sum, c) => sum + c.perPersonVnd, 0);
+  const lowestCapVnd = minOrNull(ctx.members.map((m) => m.capVnd));
+
+  return {
+    stops: costs,
+    perPersonVnd,
+    groupVnd: perPersonVnd * ctx.members.length,
+    lowestCapVnd,
+    groupTotalVnd: ctx.groupTotalVnd,
+    members: ctx.members.map((m) => ({
+      member: m.member,
+      spentVnd: perPersonVnd,
+      limitVnd: minOrNull([m.amountVnd, lowestCapVnd]),
+    })),
+  };
+}
+
+function minOrNull(values: (number | null)[]): number | null {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length > 0 ? Math.min(...present) : null;
 }
