@@ -192,10 +192,18 @@ Kept: 61 tests committed first (3b63373, all red), then the code, with no test c
 Changed: the assistant's first draft of the "drops incomplete places" test gave all three incomplete places no menu, so the test would have passed with only the menu check; the places missing hours or a ticket price now have menu items, so each is dropped for its own reason. `get_travel_time` takes one object (`from_id` + `to_id`, or `ids`) with a refinement instead of a union of two objects, because the tool API expects an object at the top of each input schema.
 Rejected: writing the place filters inside `search_places`. That is Bao's search (task 1.1); the tool calls the search from the context and only drops incomplete places and caps the result at 20, so search and the agent cannot disagree on "open at".
 
-## 2026-12-08 — review and merge of PRs #19–#24 (Bao)
+## 2026-12-08 — the agent loop and its limits (Khoi, task 2.3)
 
 Tool: Claude Code (Claude Opus 5.5).
-Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools) and merge it.
+Asked for: the agent loop, limit tests first with a fake model and a fake clock: 12 tool calls, 90 seconds, 2 repair rounds, pinned in, removed out, a schema failure counting as a repair, and no name or email in the prompt.
+Kept: 25 tests committed first (a04d482, red), then the code. The limits are constants checked in `src/agent/loop.ts`, not words in the prompt: the call count before each tool runs, an `AbortSignal` for the time left on every model call, and the repair count before each repair message. Phase A and phase B share one budget, and the time the user spends confirming is not counted. On a limit the loop returns the draft with the fewest problems and `limitReached`, and it stays a draft until Save runs the validator. Removed places are dropped by code instead of trusting the model; a missing pinned place is sent back as a repair. The model's `total_vnd` is stripped by the schema, and the cost comes from `computeCost`.
+Changed: every test passed on the first run, which by itself proves nothing, so each limit was broken on purpose (13 calls allowed, 3 repairs allowed, no abort, no time check after a model call, removed places kept, time not shared between phases) and each break failed at least one test; the file was then restored. `tsc` refused the test file because the `PROPOSAL` fixture's `slot` was inferred as `string`; it was fixed in its own test-only commit (06b06f3) by typing the fixture as `Proposal`, with no assertion changed.
+Rejected: enforcing 90 seconds only by checking the clock between calls. A model call that hangs would run past the limit, so each call is aborted at the deadline, and a test with a model that never answers checks it.
+
+## 2026-12-08 — review and merge of PRs #19–#25 (Bao)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools), then the agent loop (#25), and merge them.
 Kept: one review per PR, after the four checks ran bare on the top of the stack (227 tests) and the sha256 of each file in `data/` matched the README table. Each PR was brought up to date with `main` by a merge (`gh pr update-branch`), never a rebase, and merged with a merge commit, so the tests-first commits stay in the history (criterion 6).
 Changed: merging #20 with `--delete-branch` deleted the base branch of #21, and GitHub closed #21 instead of retargeting it. The branch was recreated at the same commit, #21 reopened and pointed at `main`, and the rest of the stack was merged with each base retargeted by hand before its base branch was touched. Review note left on #21: the schedule's `HH:MM` stops at 23:59, so a stop that runs past midnight has to start on the next date.
 Rejected: `gh pr merge --admin` to skip the "branch is behind" block on #20. The block is branch protection working; the branch was updated and CI re-ran instead.
