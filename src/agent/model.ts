@@ -13,12 +13,21 @@ export interface ToolCall {
 export interface TurnUsage {
   inputTokens: number;
   outputTokens: number;
+  /** The cost of this call in USD, when the client knows the model's price. */
+  costUsd?: number | undefined;
 }
 
 /** One answer from the model: tool calls to run, or a final text (the JSON answer). */
 export type ModelTurn = (
   { kind: 'tool_calls'; calls: ToolCall[] } | { kind: 'final'; text: string }
-) & { usage?: TurnUsage | undefined };
+) & {
+  usage?: TurnUsage | undefined;
+  /**
+   * The provider's original content blocks (thinking included), sent back
+   * unchanged when the conversation is replayed. Opaque to the loop.
+   */
+  raw?: unknown[] | undefined;
+};
 
 export type ChatMessage =
   | { role: 'user'; text: string }
