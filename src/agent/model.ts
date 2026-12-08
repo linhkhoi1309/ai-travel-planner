@@ -9,8 +9,16 @@ export interface ToolCall {
   input: unknown;
 }
 
+/** Tokens of one model call, when the client reports them. */
+export interface TurnUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 /** One answer from the model: tool calls to run, or a final text (the JSON answer). */
-export type ModelTurn = { kind: 'tool_calls'; calls: ToolCall[] } | { kind: 'final'; text: string };
+export type ModelTurn = (
+  { kind: 'tool_calls'; calls: ToolCall[] } | { kind: 'final'; text: string }
+) & { usage?: TurnUsage | undefined };
 
 export type ChatMessage =
   | { role: 'user'; text: string }
