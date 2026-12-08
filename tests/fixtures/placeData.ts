@@ -107,6 +107,11 @@ export function makePlaceData(
     menuItems: new Map(menu.map((m) => [m.item_id, m])),
     menuByPlace,
     travelMinutes: (from, to) => minutes[from]?.[to],
+    // 400 m per motorbike minute: a fixed rule, so tests can state the distance.
+    travelMetres: (from, to) => {
+      const m = minutes[from]?.[to];
+      return m === undefined ? undefined : m * 400;
+    },
   };
 }
 
