@@ -13,10 +13,11 @@ import {
   buildMessage,
   proposeMessage,
   repairMessage,
+  type BudgetLeft,
   type PlanRequest,
 } from './prompts.js';
 import { ProposalSchema, ScheduleSchema, type Proposal, type Schedule } from './schemas.js';
-import { memberRef, toPlanContext, type ToolContext } from './tools/context.js';
+import { groupProfile, memberRef, toPlanContext, type ToolContext } from './tools/context.js';
 import { runTool, toolDefinitions } from './tools/index.js';
 
 export const MAX_TOOL_CALLS = 12;
@@ -35,6 +36,13 @@ export interface Budget {
 
 export function newBudget(): Budget {
   return { toolCalls: 0, ms: 0, repairs: 0 };
+}
+
+function budgetLeft(budget: Budget): BudgetLeft {
+  return {
+    tool_calls_left: Math.max(0, MAX_TOOL_CALLS - budget.toolCalls),
+    seconds_left: Math.max(0, Math.floor((TIME_LIMIT_MS - budget.ms) / 1000)),
+  };
 }
 
 /** One line of the run log (logs/runs/<runId>.jsonl; tool-log.jsonl for the agent command). */
@@ -86,7 +94,8 @@ export function propose(
   deps: AgentDeps,
   budget: Budget,
 ): Promise<Outcome<Proposal>> {
-  return converse('propose', SYSTEM_PROPOSE, proposeMessage(request, ctx.members.length), {
+  const message = proposeMessage(request, ctx.members.length, budgetLeft(budget));
+  return converse('propose', SYSTEM_PROPOSE, message, {
     ctx,
     deps,
     budget,
@@ -105,7 +114,14 @@ export function build(
   if (both.length > 0) {
     return Promise.reject(new Error(`pinned and removed at once: ${both.join(', ')}`));
   }
-  const message = buildMessage(input.request, input.proposal, input.pinned, input.removed);
+  const message = buildMessage(
+    input.request,
+    input.proposal,
+    input.pinned,
+    input.removed,
+    groupProfile(ctx),
+    budgetLeft(budget),
+  );
   return converse('build', SYSTEM_BUILD, message, {
     ctx,
     deps,
