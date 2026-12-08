@@ -54,6 +54,19 @@ We use the class's shared place data, **`atp-data-export`**, published by the pr
 
 Check them with `sha256sum data/*`.
 
+## Agent command
+
+```sh
+npm run agent -- --data data/ --requests <requests.jsonl> --out runs/<date>/ [--weather <file>]
+```
+
+It plans every line of the requests file with the real model (the key is read from `.env`; it spends tokens) and writes `<out>/plans.jsonl`, one plan per request, and `<out>/tool-log.jsonl`, one line per tool call. It runs the same loop, tools, validator and limits as the web, with two differences:
+
+- **The weather comes from a file,** `<data>/weather.json` or `--weather`, never the live forecast, so a run can be repeated. With no weather file the command stops instead of planning as if it were dry. The file gives the chance of rain (0–100) for each hour of each forecast date; a date it does not list is outside the forecast, where the rain rule does not apply.
+- **Confirmation 1 accepts every proposed candidate:** nothing is pinned or removed, and phase B starts at once.
+
+`toolCalls` in a plan line is the number of that request's lines in the tool log, written as each call happens, and `seconds` is the time the agent worked, from the loop's own counter. Every request line is checked before the first model call; members have no names or ids, only interests, an optional cap or amount and visited places. A failed model call is recorded on its plan line and the next request still runs. The formats are in [`src/eval/format.ts`](src/eval/format.ts): our reading of the brief until `travel-eval/` is published. Prompts and model calls go to `logs/runs/` (gitignored).
+
 ## Model and spending cap
 
 |                           |                                                                                                                                                                                                                                                                         |
