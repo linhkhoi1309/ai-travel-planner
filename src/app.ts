@@ -1,17 +1,23 @@
 import express, { type ErrorRequestHandler } from 'express';
+import { defaultData } from './data/load.js';
+import type { PlaceData } from './data/types.js';
 import { sendProblem } from './problem.js';
+import { placesRouter } from './routes/places.js';
 import { spendingCapRouter } from './routes/spendingCap.js';
 import { createStore, type Store } from './store.js';
 
 export interface AppOptions {
   store?: Store;
   now?: () => Date;
+  /** Place data; defaults to data/, loaded once per process. */
+  data?: PlaceData;
 }
 
 /** Builds an app with its own store, freshly seeded unless one is passed. */
 export function createApp(options: AppOptions = {}) {
   const store = options.store ?? createStore();
   const now = options.now ?? (() => new Date());
+  const data = options.data ?? defaultData();
 
   const app = express();
 
@@ -20,6 +26,8 @@ export function createApp(options: AppOptions = {}) {
   app.use(spendingCapRouter(store, now));
 
   app.use(express.json());
+
+  app.use(placesRouter(data));
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
