@@ -31,7 +31,7 @@ Last updated: 2026-12-08 by Khoi.
 | 2.1 Groups + invites + caps on the DB          | B     | To do                            |          |
 | 2.2 The seven tools                            | K     | Done                             | #24      |
 | 2.3 Agent loop + limits (tests first)          | K     | Done                             | #25      |
-| 2.4 Anthropic client                           | K     | In review: one valid real plan   | #27      |
+| 2.4 Anthropic client                           | K     | In review: one valid real plan   | #28      |
 | 2.5 Drafts, confirmations, Save (tests first)  | B     | To do                            |          |
 | 2.6 Web screens                                | B     | To do                            |          |
 | 3.1 Agent command                              | K     | To do                            |          |
