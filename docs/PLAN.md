@@ -1,306 +1,235 @@
-# PA#2 plan: Harness and quality gate
+# PA#3 plan: Prototype with the LLM feature running
 
-**Due:** Thu Nov 26, 22:00. You have 8 days. **Worth:** 100 points, which is 4% of the course.
+**Due:** Thu Dec 10, 22:00 (finish by 20:00). Started Mon Dec 7. **Worth:** 100 points, which is 7% of the course. The PA#2 plan and its evidence are in [`PLAN-PA2.md`](PLAN-PA2.md).
 
-This assignment isn't about features. It checks four things: rules for your AI assistant, checks that run on every change, a CI that **really blocks** a bad merge, and a written contract for **one endpoint** with tests that enforce it. The grader only looks at what the repository shows, including its git history.
+This is the first time the agent runs for real. The grader checks five things: **search and groups on a live deployment**, **the agent working through the seven tools with hard limits**, **two user confirmations with nothing shared before Save**, **a backend validator with five rules**, and **a command-line agent with one committed eval run**. They mark only what they can see: the deployment, this repo and its git history, and the runs they repeat.
+
+| #   | Criterion                            | Points | Owner |
+| --- | ------------------------------------ | ------ | ----- |
+| 1   | Search and groups, on the deployment | 20     | B     |
+| 2   | The agent, through the seven tools   | 25     | K     |
+| 3   | The two confirmations                | 15     | B     |
+| 4   | The validator in the backend         | 20     | K     |
+| 5   | The agent command and a first eval   | 10     | K     |
+| 6   | Tests first, one part per commit     | 5      | both  |
+| 7   | `AI-LOG.md`                          | 5      | both  |
 
 ## Team status (update this table in every PR that finishes a task)
 
-Last updated: 2026-11-23 by Bao.
+Last updated: 2026-12-07 by Khoi.
 
-| Task                                 | Owner | Status                                                        | Evidence                                          |
-| ------------------------------------ | ----- | ------------------------------------------------------------- | ------------------------------------------------- |
-| 1.1 Public repo                      | K     | Done; Bao (`gbao23127157`) added with Write access            | https://github.com/linhkhoi1309/ai-travel-planner |
-| 1.2 `.gitignore` first               | K     | Done                                                          | commit 93fccb2                                    |
-| 1.3 Scaffold + 4 checks              | K     | Done                                                          | commit 8b72b0c                                    |
-| 1.4 AI-LOG.md                        | K     | Done                                                          | `AI-LOG.md`                                       |
-| 1.5 IA#3 CONTRACT.md sections to Bao | K     | Done                                                          | sent privately                                    |
-| 2.1 CI workflow                      | K     | Done                                                          | `.github/workflows/ci.yml`, run 44291324404       |
-| 2.2 CI can fail                      | K     | Done                                                          | PR #1 (red Lint, merge BLOCKED, closed)           |
-| 2.3 Branch protection                | K     | Done                                                          | `docs/branch-protection.png` (PR #4)              |
-| 2.4 PR-only from now                 | K     | Done                                                          | direct push rejected                              |
-| 2.5 CLAUDE.md draft                  | B     | Done                                                          | PR #5                                             |
-| 3.1 `.env.example`                   | B     | Done                                                          | PR #6                                             |
-| 3.2 3-tier permissions               | B     | Done                                                          | PR #5 (`CLAUDE.md`, `.claude/settings.json`)      |
-| 3.3 API key spending cap             | K     | Done: $5 monthly limit, $5 prepaid, no auto-reload            | screenshot kept privately                         |
-| 3.4 README model + cap section       | K     | Done                                                          | PR #14 (merged)                                   |
-| 3.5 gitleaks secret scan             | K     | Done                                                          | PR #10, step in the `checks` job                  |
-| 4.1 Contract                         | B     | Done                                                          | PR #7                                             |
-| 6.1 Endpoint code                    | B     | Done                                                          | PR #8                                             |
-| 6.2 Contract tests                   | K     | Done: 106 tests                                               | PR #12                                            |
-| 6.3 Deliberate break                 | B     | Done: 5 tests red, merge BLOCKED                              | PR #13, runs 45114456886, 45114641521             |
-| 6.4 Fix in `src/` only               | B     | Done                                                          | commit b0109ba, run 45115019713                   |
-| 6.5 AI-LOG for 6.3/6.4               | B     | Done                                                          | AI-LOG 2026-11-23 (deliberate break)              |
-| Day 2 AI-LOG entry                   | K     | Done                                                          | PR #2                                             |
-| Bao's Day 2 AI-LOG entries           | B     | Done                                                          | PR #9                                             |
-| 8.1 Fresh-clone test                 | B     | Done: re-run on `main` at bb5861e, 4 checks exit 0, 107 tests | AI-LOG 2026-11-23                                 |
-| 8.2 CLAUDE.md story lines            | K + B | Bao's line added (body parser)                                | PR #11                                            |
-| 9.1 `PA2.md`                         | K     | PR open                                                       | PR #15                                            |
-| 9.2 Self-assessment                  | B     | Revised after Khoi's review                                   | `SELF_ASSESSMENT_REPORT.md`, PR #11               |
+| Task                                           | Owner | Status                           | Evidence |
+| ---------------------------------------------- | ----- | -------------------------------- | -------- |
+| 0.1 Get `travel-eval/`                         | K     | Waiting: not published to us yet |          |
+| 0.2 Railway service + volume + variables       | B     | To do                            |          |
+| 0.3 Setup PR (data, deps, Haiku, Never list)   | K     | To do                            |          |
+| 0.4 Interface stubs (schemas, cost, validator) | K     | To do                            |          |
+| 1.1 Data loading + search                      | B     | To do                            |          |
+| 1.2 Auth + database                            | B     | To do                            |          |
+| 1.3 `compute_cost`                             | K     | To do                            |          |
+| 1.4 Validator V1–V5 (tests first)              | K     | To do                            |          |
+| 2.1 Groups + invites + caps on the DB          | B     | To do                            |          |
+| 2.2 The seven tools                            | K     | To do                            |          |
+| 2.3 Agent loop + limits (tests first)          | K     | To do                            |          |
+| 2.4 Anthropic client                           | K     | To do                            |          |
+| 2.5 Drafts, confirmations, Save (tests first)  | B     | To do                            |          |
+| 2.6 Web screens                                | B     | To do                            |          |
+| 3.1 Agent command                              | K     | To do                            |          |
+| 3.2 Committed run + `eval.mjs` report          | K     | To do                            |          |
+| 3.3 Cost per plan with arithmetic              | K     | To do                            |          |
+| 3.4 Deploy + checklist on the URL              | B     | To do                            |          |
+| 3.5 Recording ≤ 5 min                          | B     | To do                            |          |
+| 3.6 `PA3.md`                                   | K     | To do                            |          |
+| 3.7 Self-assessment + AI-LOG review            | B + K | To do                            |          |
+| 3.8 Tag `pa3`, zip, submit                     | K     | To do                            |          |
 
 ## How we stay in sync
 
-- This file and `AI-LOG.md` live in the repo. Run `git switch main && git pull` before starting work.
-- Change the plan or the status only through a PR, like any other file.
-- Course PDFs (rubric, brief, self-assessment template) are **not** in this public repo; share them privately.
+- Run `git switch main && git pull` before starting work. One task per branch, one PR per task, reviewed by the other person. Merge small PRs the same day (PA#2 lesson: open PRs kept conflicting on this file and `AI-LOG.md`).
+- Change the plan or the status only through a PR.
+- Course PDFs (rubric, brief, templates) and the `travel-eval/` copy we receive are shared privately; only `eval.mjs`, its README and the data files are committed, byte for byte.
 
 ---
 
-## ⚠️ Read these traps first
+## ⚠️ The syllabus rule and the traps (read first)
 
-1. **Don't rebase or rewrite history** after the work is done. If you do, the evidence for criteria 4 and 6 (the CI and the tests) no longer counts.
-2. **Turn on branch protection early.** After that, nobody may push straight to `main`. Every change goes through a PR.
-3. **Never commit a secret, even briefly.** A key that was later removed still costs points.
-4. **Never change a test and the code in the same commit just to make it pass.** That can drop criterion 6 to 0–2 points.
-5. The shared place data only comes out **Nov 27, after the deadline**. Use your own small fixture data for now.
+1. **If a schedule reaches the group before Save, or the agent runs without the limits, criteria 2, 3 and 4 score 0** (60 points). The limits (2 repair rounds, 12 tool calls, 90 s), "drafts are private until Save" and the backend validator come before any polish.
+2. **Before Save, the other members see nothing, including through direct requests.** Every draft endpoint returns 404 to anyone but the draft's owner. The grader checks with curl, not only the screens.
+3. **Tools never take `userId` or `groupId` from the model.** Tool input schemas don't have those fields; handlers read them from the session context.
+4. **The model never does money math.** A total or per-person cost in the model's output is never used. Money comes only from `compute_cost`.
+5. **The key never reaches the browser.** No `VITE_` or `NEXT_PUBLIC_` variable holds it. The grader searches the deployed JavaScript.
+6. **`eval.mjs` and the data are copied byte for byte**, never edited. Hashes in README.
+7. **`toolCalls` and `seconds` in `plans.jsonl` match `tool-log.jsonl`**, or the eval reports `TOOL_COUNT_MISMATCH`.
+8. **Tests first.** Validator-rule tests and limit tests land in a commit before, or in the same commit as, the code. One part per commit. No rebase or history rewrite. Never loosen a test in the commit that turns it green.
+9. **Unit tests use no network**: fake model, fixed weather file, fixture data in `tests/fixtures/`. The grader cuts the network and kills the container after 15 minutes.
 
----
-
-## Phase 0: Setup (Day 1, Nov 18–19)
-
-- [ ] Create a **public** GitHub repo. Add all teammates.
-- [ ] Pick the stack. A suggestion: TypeScript with Node/Express or Next.js, using ESLint, Prettier, `tsc` and Vitest/Jest + Supertest.
-- [ ] Add `.gitignore` (including `.env`) **before** the first commit.
-- [ ] Copy `AI-LOG.md` into the repo root and **write entries as you go**.
-- [ ] Choose the endpoint (see Phase 4).
-
-## Phase 1: Rules file, criterion 1 (15 pts)
-
-- [ ] Use `CLAUDE.md` if you use Claude Code. Use `AGENTS.md` or `.github/copilot-instructions.md` for other tools.
-- [ ] Keep it **short**, with exactly four sections: **Stack, Commands, Conventions, Never**.
-- [ ] The **Never** list must be about this product:
-  - no model API key in the browser bundle
-  - no real model call in unit tests (mock it)
-  - never edit a test, the eval data or a validator rule to make a check pass
-- [ ] **At least 2 lines must trace back to a real mistake**, through a commit or an AI-LOG entry. Example: "the AI wrote a CI step with `|| true`, so we added the rule _never swallow exit codes in CI_." Write these down as they happen.
-- [ ] Edit it by hand. A pasted template scores only 3–7.
-
-## Phase 2: Permissions and secrets, criterion 2 (10 pts)
-
-- [ ] Write the assistant's permissions in **3 tiers**: _allowed / ask first / never_. Put them in the rules file or in `.claude/settings.json` plus a doc.
-- [ ] Add `.env.example` listing **every** variable, with **no values**.
-- [ ] Set a **spending cap** on the model API key, and state it in the README along with which model you use.
-- [ ] Optional: add a secret scanner such as gitleaks to CI.
-
-## Phase 3: One command per check, criterion 3 (10 pts)
-
-- [ ] Add one script each for `lint`, `format:check`, `typecheck` and `test`.
-- [ ] The README documents exactly these commands.
-- [ ] CI runs **the very same commands**, with no variations.
-- [ ] Do a fresh clone, follow the README, and confirm everything goes green.
-
-## Phase 4: The endpoint contract, criterion 5 (25 pts, the biggest)
-
-- [ ] Write it in `docs/contract/<endpoint>.md`, **using the same sections as `CONTRACT.md` from IA#3**. That file isn't in this folder, so find your IA#3 copy.
-- [ ] **My recommended endpoint:** `PUT /groups/{groupId}/members/{userId}/spending-cap`
-  - It has a clear ownership rule: a member may change only their own cap.
-  - It doesn't depend on the LLM or on the shared place data.
-  - PUT is naturally idempotent, which is easy to state and test.
-  - It must say what happens to a saved plan that no longer fits the new cap. For example, the plan gets flagged as `invalidated` and the group is notified.
-  - Other options: `POST /plans/{planId}/save`, which depends on the validator, or `GET /places`, which needs paging and data.
-- [ ] The contract must include:
-  - **Who may call it:** the role plus the ownership rule, and the status for another user's data (403 or 404; pick one and justify it).
-  - **Request and response shape** with field rules: types, min/max, VND as an integer, and so on.
-  - **Every error** as RFC 9457 problem details (`type`, `title`, `status`, `detail`), with each `type` URI listed alongside its status. Typical errors: 400 validation, 401 unauthenticated, 403 not owner, 404 group or member not found, 409/422 cap above the group total.
-  - **Idempotency or paging**, whichever applies.
-  - **What happens when it changes**: side effects and versioning.
-- [ ] The test: could a stranger write a client from this file alone?
-
-## Phase 5: Minimal implementation and contract tests, criterion 6 (15 pts)
-
-- [ ] Implement just that endpoint, with an in-memory or SQLite store and a stub for auth.
-- [ ] Tests follow the contract:
-  - [ ] the success path, checking the response body shape as well as the status
-  - [ ] **each error `type`**, asserting the problem-details body
-  - [ ] ownership: another user's cap returns the status your contract names
-  - [ ] idempotency: the same PUT twice gives the same result
-- [ ] The tests must run in the **required** CI.
-- [ ] **Deliberate break:** open a PR where the _code_ violates the contract (for example, it returns 200 for someone else's cap). CI goes red. Then fix the **code, not the test**, in a separate commit. Save the links.
-
-## Phase 6: CI that blocks a merge, criterion 4 (20 pts)
-
-- [ ] Use GitHub Actions on `pull_request` and on `push` to main, running the Phase 3 commands.
-- [ ] **Check that CI can actually fail.** No `|| true` and no `continue-on-error`. If the AI writes such a step, log it in AI-LOG. That gives you both a rules-file story and a good Rejected entry.
-- [ ] Protect `main`: require a PR, require the status checks, and block direct pushes.
-- [ ] Take a **screenshot** of the branch-protection settings.
-- [ ] Open a PR with a red check that GitHub blocks from merging, then the commit that turns it green. The Phase 5 break can serve as this.
-
-## Phase 7: Submission (Nov 25–26)
-
-- [ ] `PA2.md` at the root, linking to: the repo, the protection screenshot, the blocked PR, the PR that turned green, the CI run for the tag, and the deliberate contract break.
-- [ ] `AI-LOG.md` with real **Changed / Rejected** entries.
-- [ ] `SELF_ASSESSMENT_REPORT.md`: one row per criterion (all 7), marks claimed, evidence for each, and "What we did not manage". **Score honestly.** A gap within ±10 costs nothing, but over-claiming is penalised.
-- [ ] Tag the submitted commit `pa2` and push the tag. Confirm CI runs on the tag.
-- [ ] Zip the repo **including `.git`** as `<ID1>-<ID2>-<ID3>_<total>.zip`, with IDs in ascending order. One member submits from their student Google account.
+Traps 3–9 go in the **Never** list of `CLAUDE.md` (task 0.3).
 
 ---
 
-## Team decisions (answers to the open questions)
+## Decisions
 
-1. Who is on the team, and what are their student IDs (for the zip name)?
-   Luong Linh Khoi - Student ID: 23127396
-   Nguyen Hoang Gia Bao - Student ID: 23127157
-2. Which stack and which AI tool will you use? This decides whether you write `CLAUDE.md` or `AGENTS.md`.
-   I will use Claude
-3. Do you have the **IA#3 `CONTRACT.md`** section list? The contract must follow it.
-   Yes I have
-4. Is the spending-cap endpoint OK, or do you prefer another one?
-   OK
+| Topic             | Decision                                                                                                                                                                                                                                                                                                                                       |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Place data        | The shared set `atp-data-export` (checked 24/11/2026, `places.json` 03/12/2026), copied into `data/` unchanged, with sha256 hashes in README and its name in PA3.md.                                                                                                                                                                           |
+| Model             | `claude-haiku-4-5-20251001` (Anthropic), replacing Sonnet 5.5 from PA#2 to fit the $5 cap. Changed in its own commit (`.env.example`, README, AI-LOG). Tests use only the fake model.                                                                                                                                                          |
+| Hosting           | **Railway Hobby** (~$5/month). One service: Express serves the API and the built frontend. SQLite on a Railway volume (`DATABASE_PATH=/data/app.db`). Deploys on push to `main`. Secrets in Railway variables. The 4 test accounts are seeded on boot if missing. Render free was rejected: it sleeps after 15 min and has no persistent disk. |
+| `travel-eval/`    | Not received yet. **We start without it.** Everything except the agent command's file formats, the weather file format and the committed run is independent of it. All format types live in one file, `src/eval/format.ts`, so adapting is a one-file change. V4 follows the brief until we can check it against `eval.mjs`.                   |
+| 90 s and 12 calls | One budget across phase A (propose) and phase B (build). The user's time between the two confirmations does not count. Written in README.                                                                                                                                                                                                      |
+
+### Stack
+
+- Backend: the existing Express 5 + TypeScript app, plus `zod` (schemas), `@anthropic-ai/sdk` and `node:sqlite` (built into Node 22, no native build on Windows).
+- Frontend: Vite + React + TypeScript in `web/`, built to `web/dist` and served by Express. Same origin, so no CORS; the session is an httpOnly cookie.
+- Auth: email + password (scrypt from `node:crypto`). Sign-in sets an httpOnly, SameSite=Lax cookie. The middleware also accepts `Authorization: Bearer <token>`, so curl and the PA#2 contract tests keep working. The PA#2 stub stays for tests only.
+- `express.json()` is mounted only on the new routers, never in front of the spending-cap route (CLAUDE.md rule).
+- Data files are loaded once at startup into typed maps (`src/data/load.ts`). The database stores users, profiles, groups, members, invites, drafts and saved plans only.
+- Time is Vietnam local (UTC+7). An opening period may end after 24:00 (`"26:00"`); it belongs to the day it opens, so Saturday `17:00–26:00` covers Sunday 01:00.
+
+### The seven tools (`src/agent/tools/`)
+
+Each tool is a zod input schema (`.strict()`) plus a handler `(input, ctx) => output`. `ctx = { userId, groupId, request, data, weather }` comes from the session (web) or the request line (command line), never from the model. A bad call returns a tool error to the model and counts toward the 12.
+
+| Tool              | Input from the model                                                                | Output                                                                                            | Notes                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `get_profile`     | `{}`                                                                                | interests and visited place ids per member, as `member_1…n`                                       | never names or emails                                                           |
+| `search_places`   | `{ category?, district?, open_at?: {weekday, time}, price_level_max?, interests? }` | ≤ 20 places: id, name, category, district, indoor/outdoor, price level, duration, opening periods | drops places with no hours, no ticket price or no menu                          |
+| `get_menu`        | `{ place_id }`                                                                      | items: `item_id`, name, kind, `price_vnd`                                                         | unknown id → tool error                                                         |
+| `get_travel_time` | `{ from_id, to_id }` or `{ ids: [...] }` (≤ 12)                                     | minutes and metres                                                                                | look indices up through `place_ids`                                             |
+| `get_weather`     | `{ date }`                                                                          | hourly rain chance, `is_holiday`                                                                  | web: Open-Meteo, cached; command line and tests: data folder or fixture file    |
+| `compute_cost`    | `{ stops: [{place_id, item_ids}] }`                                                 | per-person cost, group cost, each cap, lowest cap, total                                          | the only place money is added; never adds `ticket_price_vnd` on top of the menu |
+| `validate_plan`   | `{ schedule }`                                                                      | `{ ok, violations: [{rule, stop, detail}] }`                                                      | the same function Save uses                                                     |
+
+Prompts contain only places, interests, dates and money limits. A test asserts that the logged prompt has no name or email.
+
+### The agent flow and its limits (`src/agent/loop.ts`)
+
+1. **Phase A, propose.** The model uses `get_profile`, `search_places`, `get_menu` and returns (zod-checked) 8–12 candidates, each with a 0–10 score per member and one reason, plus a frame for the day (morning / noon / afternoon / evening). Stored as a **draft owned by the caller**.
+2. **Confirmation 1.** The user pins or removes candidates: `POST /v1/drafts/:id/confirm-places { pinned[], removed[] }`. Phase B returns 409 until this is done.
+3. **Phase B, build.** The model returns the schedule `{ stops: [{place_id, start, end, item_ids}] }` → zod schema → code checks pinned ⊆ stops and removed ∩ stops = ∅ → `compute_cost` + `validate_plan`. A violation or a schema failure sends a repair message. **At most 2 repair rounds.**
+4. **Limits in code, not in the prompt.** 12 tool calls, 90 s (an `AbortController` on the model call), 2 repairs. When one is reached, the loop stops and returns the best draft so far (fewest violations) with `limitReached: "tool_calls" | "time" | "repairs"`; the UI shows a red warning. The draft stays private and still needs Save, which still runs the validator.
+5. `ModelClient` is an interface: `AnthropicClient` is the real one, `FakeModelClient` replays a script in tests. Each limit has a fake-model test with no network.
+6. Run log: one JSON line per tool call (`runId`, tool, args, ok/error, ms) plus the prompts, in `logs/runs/<runId>.jsonl` (gitignored). The command line writes the same records to `tool-log.jsonl`.
+
+### Confirmation 2, Save and visibility
+
+- `GET /v1/drafts/:id` and `PATCH /v1/drafts/:id` (hand edits): owner only, everyone else gets 404.
+- `POST /v1/drafts/:id/save` → zod schema → validator V1–V5. A failure is a `422` problem (`type …/problems/plan-invalid`) with `violations[{rule, stop, detail}]`. Success inserts into `saved_plans` with a UNIQUE `draft_id`, so Save twice returns the same `planId`.
+- `GET /v1/groups/:id/plans` returns only saved plans. Non-members get 404, like the spending-cap contract.
+- Rule ids: `V1_EXISTS` (place and item exist, item belongs to that place), `V2_OPENING_HOURS` (the whole stop fits in one period, overnight included), `V3_TRAVEL_TIME` (gap ≥ matrix minutes), `V4_SPENDING` (each member ≤ the lowest of their own amount and the group's caps; the group ≤ its total), `V5_RAIN` (outdoor stop with an hour above 60% within the 7-day forecast).
+
+### Routes for criterion 1
+
+- `GET /v1/places?category=&district=&open_weekday=&open_time=&price_level=` · `GET /v1/places/:id` (with menu)
+- `POST /v1/auth/register|login|logout` · `GET|PUT /v1/me/profile` (interests)
+- `POST /v1/groups {name, totalVnd}` · `GET /v1/groups/:id` · `POST /v1/groups/:id/invites` → link `/join/:token` · `POST /v1/invites/:token/accept`
+- `PUT /v1/groups/:id/members/:userId/spending-cap` (existing contract: another member's cap → **403 `not-your-cap`**, the status PA3.md names)
+- Footer on every page: "Map data © OpenStreetMap contributors (ODbL), routing OSRM · Photos: Wikimedia Commons · Weather: Open-Meteo (CC BY 4.0)".
+
+### The agent command (criterion 5)
+
+```sh
+npm run agent -- --data data/ --requests eval/requests.jsonl --out runs/<date>/
+```
+
+- Reads places, menus, matrix **and weather from `--data`**, never the live forecast. Writes `plans.jsonl` and `tool-log.jsonl` in the `travel-eval` format.
+- Same `runAgent()` and limits as the web. Confirmation 1 is "accept all proposed candidates" in this mode (stated in README).
+- `toolCalls` and `seconds` come from the same counter that writes the tool log.
+- One real run committed in `runs/<date>/` with its `eval.mjs` report: the dev set if published, otherwise ≥ 5 of our own requests (a group with different caps, a closed weekday, an outdoor place).
+
+### New files
+
+```text
+data/                      # shared data, byte for byte (+ weather file from travel-eval)
+eval/eval.mjs              # byte for byte, with eval/README.md and the dev requests
+eval/our-requests.jsonl
+runs/<date>/               # plans.jsonl, tool-log.jsonl, eval-report.txt
+src/db.ts  src/auth/  src/data/load.ts  src/places/  src/groups/  src/drafts/
+src/agent/                 # loop.ts, model.ts, anthropic.ts, prompts.ts, schemas.ts, tools/
+src/validator/             # index.ts, rules/
+src/cost.ts  src/eval/format.ts  src/cli/agent.ts
+web/                       # Vite React app
+tests/fixtures/            # small places/menu/matrix, weather.fixed.json, fake-model scripts
+PA3.md
+```
 
 ---
-
-# Detailed plan and task assignment
 
 ## Team and roles
 
-| Code  | Member               | Student ID | Role                                                                                              |
-| ----- | -------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
-| **K** | Luong Linh Khoi      | 23127396   | **Harness owner**: repo, tooling, CI, branch protection, contract tests, submission               |
-| **B** | Nguyen Hoang Gia Bao | 23127157   | **Contract owner**: rules content, secrets, the contract, the endpoint code, the deliberate break |
+| Code  | Member               | Student ID | Owns                                                                                                                                                  |
+| ----- | -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **K** | Luong Linh Khoi      | 23127396   | money and the agent: `compute_cost`, the validator, the seven tools, the agent loop and limits, the command line and eval run, PA3.md, tag/zip/submit |
+| **B** | Nguyen Hoang Gia Bao | 23127157   | the product: data loading, search, auth, groups and invites, drafts and Save, the web screens, Railway, the recording, the self-assessment draft      |
 
-**Why this split:** Bao writes the contract and the code, and Khoi writes the tests **only from the contract file**. If Khoi can't write a test without asking Bao, the contract isn't specific enough to pass the "a stranger could write a client" check. It also leaves real PRs and commits from both of you in the history.
+**Interface:** K owns `src/agent/schemas.ts` (candidate and schedule schemas), `validatePlan(schedule, ctx)` and `computeCost(stops, ctx)`. B calls them from the Save route and the UI. K pushes stubs in task 0.4 so B isn't blocked.
 
-Zip name: `23127157-23127396_<total>.zip` (IDs in ascending order, so Bao's comes first).
+## Tasks, in order
 
-## Fixed decisions (agree on these Day 1, then don't change them)
+Every row is one branch → one PR → one part. _Tests first_ means: push the test commit (red), then the code commit (green), on the same PR. Write AI-LOG entries in the same PR, as things happen. Rows marked 🅴 need `travel-eval/`; everything else can start now.
 
-- **AI tool:** Claude Code, so the rules file is `CLAUDE.md` plus `.claude/settings.json`.
-- **Stack:** TypeScript, Node 22, Express, Vitest + Supertest, ESLint (typescript-eslint), Prettier, `tsc --noEmit`. These are my suggestions; change them on Day 1 if you prefer something else.
-- **Endpoint:** `PUT /groups/{groupId}/members/{userId}/spending-cap`
-- **Contract file:** `docs/contract/spending-cap.md`, with the same section headings as IA#3 `CONTRACT.md`.
-- **Workflow:** after Day 2 (branch protection ON), **every change goes through a PR** reviewed by the other person. Never push to `main`, never force-push, never rebase `main`.
-- **Commands** (identical in the README and CI):
-  ```
-  npm ci
-  npm run lint          # eslint .
-  npm run format:check  # prettier --check .
-  npm run typecheck     # tsc --noEmit
-  npm test              # vitest run
-  ```
+### Day 0, Mon Dec 7: unblock
 
-## Target repo layout
+| #   | Task                                                                                                                                                                                                                                                  | Owner | Done when                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------- |
+| 0.1 | Ask for `travel-eval/` (Classroom, course Facebook group). When it arrives, read the request, plan, tool-log and weather formats and the "Spending" section                                                                                           | K     | formats noted                |
+| 0.2 | Railway: Hobby plan, project from this repo (deploy on push to `main`), volume at `/data`, variables `ANTHROPIC_API_KEY`, `MODEL_NAME=claude-haiku-4-5-20251001`, `SESSION_SECRET`, `DATABASE_PATH=/data/app.db`, `NODE_ENV=production`               | B     | public URL answers `/health` |
+| 0.3 | `chore/pa3-setup`: data into `data/` unchanged with hashes in README; `zod`, `@anthropic-ai/sdk`; `.env.example` adds `SESSION_SECRET=`, `DATABASE_PATH=`; model switched to Haiku (own commit); `CLAUDE.md` header → PA#3 and Never list → traps 3–9 | K     | merged                       |
+| 0.4 | Stub `schemas.ts`, `validatePlan`, `computeCost` with the agreed signatures                                                                                                                                                                           | K     | merged                       |
 
-```
-.github/workflows/ci.yml
-.claude/settings.json
-docs/contract/spending-cap.md
-docs/branch-protection.png
-src/app.ts                 # express app (exported for tests)
-src/server.ts              # listen()
-src/routes/spendingCap.ts
-src/problem.ts             # RFC 9457 helper
-src/store.ts               # in-memory groups/members/plans + seed fixtures
-src/auth.ts                # stub: user id from header, e.g. Authorization: Bearer <userId>
-tests/spendingCap.contract.test.ts
-.env.example  .gitignore  .prettierrc  eslint.config.js  tsconfig.json  package.json
-README.md  CLAUDE.md  AI-LOG.md  PA2.md  SELF_ASSESSMENT_REPORT.md
-```
+### Day 1, Tue Dec 8: foundations
 
----
+| #   | Task                                                                                                                                                                                                                                                                                                                                                                                                        | Owner | Done when |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | --------- |
+| 1.1 | `feat/data-search`: loader, `GET /v1/places`, `/:id`. **Tests first:** category, district, price level; open at a weekday/time across a **midday break** and an **overnight `26:00` period** (also from the next day); a place with no hours / ticket price / menu is never a candidate (fixture)                                                                                                           | B     | PR green  |
+| 1.2 | `feat/auth-db`: `node:sqlite`, register/login/logout, cookie + Bearer, profile interests. Spending-cap contract tests stay green                                                                                                                                                                                                                                                                            | B     | PR green  |
+| 1.3 | `feat/cost`: `compute_cost`. **Tests first:** only the chosen items (no double ticket), per person and group, lowest cap, integer VND                                                                                                                                                                                                                                                                       | K     | PR green  |
+| 1.4 | `feat/validator`, **all five rule tests in one commit before the code**: V1 invented place, invented item, item of another place; V2 closed day, outside hours, across a midday break, overnight OK; V3 gap shorter than travel time; V4 member over the lowest cap, group over total; V5 outdoor above 60% in the fixed weather file, indoor OK, beyond 7 days not checked. Each failure names its rule id | K     | PR green  |
 
-## Day-by-day tasks
+### Day 2, Wed Dec 9: the agent and the confirmations
 
-### Day 1 (Wed Nov 18): setup. No protection yet, so direct pushes are OK today only.
+| #   | Task                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Owner | Done when                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------------- |
+| 2.1 | `feat/groups`: create with total, invite link, accept, group view (members, caps, total). The spending-cap route moves onto the database without breaking its contract tests (403 for another member's cap)                                                                                                                                                                                                                                                                | B     | PR green                     |
+| 2.2 | `feat/agent-tools`: the seven tools, zod `.strict()`, `ctx` from the session. **Tests:** `userId`/`groupId` in the args is rejected; `get_profile` returns `member_n`, no names or emails; `search_places` never returns an incomplete place                                                                                                                                                                                                                               | K     | PR green                     |
+| 2.3 | `feat/agent-loop`, **limit tests first** with `FakeModelClient` and a fake clock: 12 tool calls → stop + best draft + `limitReached`; 90 s → stop; 2 repairs → stop; pinned forced in, removed forced out; a schema failure counts as a repair; the logged prompt has no name or email                                                                                                                                                                                     | K     | PR green                     |
+| 2.4 | `feat/anthropic-client`: the real client (tool use), used only when `ANTHROPIC_API_KEY` is set, never imported by tests. One manual run locally, keeping the token `usage`                                                                                                                                                                                                                                                                                                 | K     | one real plan in the run log |
+| 2.5 | `feat/drafts-save`: `POST /v1/groups/:id/agent/propose`, `POST /v1/drafts/:id/confirm-places`, `POST /v1/drafts/:id/build`, `GET/PATCH /v1/drafts/:id`, `POST /v1/drafts/:id/save`, `GET /v1/groups/:id/plans`. **Tests first:** a second member gets 404 on the draft and nothing in `/plans` before Save; build before confirm → 409; Save of an edited draft with a closed place → 422 `V2_OPENING_HOURS`; Save twice → same `planId`; no session → 401; outsider → 404 | B     | PR green                     |
+| 2.6 | `feat/web`: sign in, search + filters, place detail with menu and map link, group page (invite link, total, my cap), plan wizard (request → candidates with pin / remove / confirm → schedule with per-person spending, hand edit → Save), red banner on `limitReached`, violation list on 422, attribution footer                                                                                                                                                         | B     | works locally                |
 
-| #   | Task                                                                                                                | Owner | Done when                      |
-| --- | ------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------ |
-| 1.1 | Create a **public** GitHub repo `ai-travel-planner` and add B as collaborator (Admin or Maintain)                   | **K** | B can push                     |
-| 1.2 | **First commit:** `.gitignore` (`node_modules`, `.env`, `.env.*` but keep `!.env.example`, `dist`, `coverage`)      | **K** | committed before anything else |
-| 1.3 | Scaffold: `package.json`, TS, ESLint, Prettier, Vitest, empty `src/app.ts` with a `GET /health`, and 1 trivial test | **K** | all 4 commands green locally   |
-| 1.4 | Copy `AI-LOG.md` into the root and add the first entry (the scaffolding)                                            | **K** | file in repo                   |
-| 1.5 | Send B the IA#3 `CONTRACT.md` section list                                                                          | **K** | B has it                       |
-| 1.6 | Read the rubric criteria 1, 2, 5 and 6 and the brief section 3 ("Fixed for every team")                             | **B** | —                              |
+### Day 3, Thu Dec 10: command line, eval, deploy, submit (finish by 20:00)
 
-### Day 2 (Thu Nov 19): CI and protection
+| #   | Task                                                                                                                                                                                                                                                                                                            | Owner | Done when              |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ---------------------- |
+| 3.1 | 🅴 `feat/agent-cli`: `npm run agent -- --data --requests --out`, weather from `--data`, tool log written as calls happen. Fake-model test: counts in each plan = its lines in the tool log                                                                                                                       | K     | PR green               |
+| 3.2 | 🅴 Requests (dev set or ≥ 5 of ours: group with different caps, closed weekday, outdoor place). Real run, then `node eval/eval.mjs` → commit `runs/<date>/` with the report. Report the result as it is; PA#3 has no pass mark                                                                                   | K     | committed              |
+| 3.3 | Cost per plan from the run's `usage`: `input_tokens × input price + output_tokens × output price`, averaged, with the arithmetic in README and AI-LOG                                                                                                                                                           | K     | in README              |
+| 3.4 | Deploy `main`. Seed 4 test accounts in one group (low caps, no real data). On the URL: search, detail, invite, caps, 403 on another's cap, full plan to Save, a second member gets 404 on the draft by curl, Save twice, a curl Save of a bad schedule per rule. Search the downloaded JS for `sk-ant`: nothing | B     | checklist done         |
+| 3.5 | Screen recording ≤ 5 min: one group plan from the request to Save, then a second member sees it                                                                                                                                                                                                                 | B     | link                   |
+| 3.6 | `PA3.md`: URL, 4 accounts, data version, agent command, run folder + eval result, recording link, the 403 status for caps, how the 90 s is counted                                                                                                                                                              | K     | PR merged              |
+| 3.7 | `SELF_ASSESSMENT_REPORT.md` (7 rows: 20/25/15/20/10/5/5, evidence on every row, "What we did not manage") and the PA#3 AI-LOG entries                                                                                                                                                                           | B, K  | PR merged              |
+| 3.8 | Tag `pa3` on the final `main` commit, push it, CI green on the tag. Zip with `.git` as `23127157-23127396_<total>.zip`, submitted by one member from the student account                                                                                                                                        | K     | submitted before 22:00 |
 
-| #   | Task                                                                                                                                                                                                                                                                                                                                 | Owner | Done when                                        |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- | ------------------------------------------------ |
-| 2.1 | `.github/workflows/ci.yml`: on `pull_request`, `push` to `main` and `push` of tags. One job `checks`: checkout, setup-node 22 with npm cache, `npm ci`, then the 4 commands **as separate steps**. No `continue-on-error`, no `\|\| true`                                                                                            | **K** | workflow green on main                           |
-| 2.2 | **Prove CI can fail:** on a scratch branch, add a lint error, open a PR, see red, then close it. If Claude's first version of the workflow couldn't fail, write that in AI-LOG (Rejected)                                                                                                                                            | **K** | red run seen                                     |
-| 2.3 | **Branch protection on `main`** (Settings → Branches or Rulesets): require a PR, 1 approval, require the status check `checks`, require the branch to be up to date, **do not allow bypass** (also for admins), block force pushes and deletions                                                                                     | **K** | screenshot saved to `docs/branch-protection.png` |
-| 2.4 | From now on: **no direct pushes to main.** Tell B                                                                                                                                                                                                                                                                                    | **K** | —                                                |
-| 2.5 | Draft `CLAUDE.md` (branch `docs/claude-md`): four sections **Stack / Commands / Conventions / Never**, under ~40 lines. Never list: no model key in the browser bundle; no real model call in unit tests; never edit a test, eval data or validator rule to make a check pass; never push to main or force-push; never commit `.env` | **B** | PR merged (K reviews)                            |
+**If `travel-eval/` hasn't arrived by Wednesday night:** build 3.1 to our best reading of the brief, write ≥ 5 of our own requests, and say so in PA3.md. Without `eval.mjs`, criterion 5 can't reach full marks, so keep asking.
 
-### Day 3 (Fri Nov 20): permissions, secrets, README
+## If time runs short, cut in this order
 
-| #   | Task                                                                                                                                                                                                                                                                                                                                                                   | Owner | Done when                 |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------- |
-| 3.1 | `.env.example` with every variable and no values: `PORT=`, `NODE_ENV=`, `ANTHROPIC_API_KEY=`, `MODEL_NAME=`                                                                                                                                                                                                                                                            | **B** | PR merged                 |
-| 3.2 | **3-tier permissions:** a `## Permissions` section in `CLAUDE.md` (Allowed: read files, run the 4 check commands, edit `src/` and `docs/` / Ask first: install dependencies, edit `tests/`, edit CI, any git push / Never: read `.env`, `git push --force`, push to main, print secrets) **plus** `.claude/settings.json` with matching `allow` / `ask` / `deny` rules | **B** | PR merged                 |
-| 3.3 | Create the model API key in the Anthropic Console and **set a monthly spend limit** (e.g. $5). Keep the key only in your local `.env`                                                                                                                                                                                                                                  | **B** | screenshot kept privately |
-| 3.4 | README: project summary, setup (`npm ci`, `cp .env.example .env`), **the 4 commands exactly as CI runs them**, "Model and spending cap" section (model name, cap amount, "the key lives only in the backend")                                                                                                                                                          | **K** | PR merged                 |
-| 3.5 | Optional: add a gitleaks secret-scan step to CI                                                                                                                                                                                                                                                                                                                        | **K** | —                         |
+1. UI polish, photos, an embedded map (a link to OpenStreetMap is enough).
+2. Hand editing in the UI beyond "remove a stop / change a time". Keep `PATCH` + Save revalidation in the API: criterion 4 tests it with direct requests.
+3. Live Open-Meteo on the deployment: serve a cached forecast file with its date shown (V5 still works).
+4. **Never cut:** the limits and their tests, draft privacy, Save → validator, the five rule tests, the agent command and committed run, the deployment.
 
-### Days 4–5 (Sat–Sun Nov 21–22): the contract (25 pts)
+## AI-LOG material to capture as it happens (criterion 7)
 
-| #   | Task                                                                                                                                 | Owner | Done when                   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------ | ----- | --------------------------- |
-| 4.1 | Write `docs/contract/spending-cap.md` with the IA#3 headings. It must cover everything listed below                                  | **B** | PR opened                   |
-| 4.2 | Review it **as a stranger**: list every question you'd need answered to write a test or client. B fixes each one **in the contract** | **K** | PR merged, 0 open questions |
+- The assistant puts `userId` or `groupId` in a tool schema, or a total in the model's output schema → Rejected, with how we spotted it.
+- A prompt includes a member's name or email → Changed.
+- A limit written only in the prompt ("make at most 12 calls") instead of the loop → Rejected.
+- It suggests editing `eval.mjs`, the data or a test to go green → Rejected, plus a `CLAUDE.md` line.
 
-**What the contract must decide (B):**
+## Rules to protect the score
 
-- **Who may call it:** an authenticated user who is a **member of `groupId`**, and **only when `userId` == the caller**. Choose and justify the status codes: a non-member gets `404` (don't reveal the group exists); a member editing someone else's cap gets `403`.
-- **Request:** `{ "capVnd": integer }`. Rules: integer (no decimals, no strings), `0 ≤ capVnd ≤ group.totalVnd`, maybe a multiple of 1,000; unknown fields are rejected or ignored (pick one).
-- **Response 200:** `{ groupId, userId, capVnd, updatedAt, affectedPlans: [{ planId, status }] }`
-- **Errors (RFC 9457, `application/problem+json`)**, each with its `type` URI and status:
-  - `…/problems/unauthenticated`: 401
-  - `…/problems/validation-error`: 400 (with an `errors[]` extension naming the field)
-  - `…/problems/not-a-member`: 404
-  - `…/problems/not-your-cap`: 403
-  - `…/problems/member-not-found`: 404
-  - `…/problems/cap-exceeds-group-total`: 422
-- **Idempotency:** a PUT with the same body twice gives the same state and the same response (`updatedAt` unchanged if the value is unchanged; decide and say so).
-- **Effect on saved plans:** saved plans in the group whose per-person cost for this member now exceeds `capVnd` are marked `needs-revalidation`; they are **not** deleted or edited, and they're listed in `affectedPlans`.
-- **Changes and versioning:** how the contract will change (additive only; breaking changes mean a new version), plus a changelog section.
-
-### Days 6–7 (Mon–Tue Nov 23–24): code, tests, deliberate break
-
-Work on **two branches in parallel**, both based on the merged contract.
-
-| #   | Task                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Owner        | Done when                                        |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------ |
-| 6.1 | Branch `feat/spending-cap`: `store.ts` seed (1 group, total 4,000,000; 4 members; 1 saved plan), `auth.ts` stub, `problem.ts`, the route. Follow the contract exactly                                                                                                                                                                                                                                                                                                                                | **B**        | PR green and merged                              |
-| 6.2 | Branch `test/spending-cap-contract`: written **from the contract file only**, one test per rule: success 200 with body shape; **each** error `type` with the full problem body (`type`, `title`, `status`, content-type `application/problem+json`); ownership (another member's cap gives 403; a non-member gives 404); validation edge cases (string, decimal, negative, above total); idempotency (same PUT twice); saved plan flagged `needs-revalidation`. **Mock nothing that calls a model.** | **K**        | merged after 6.1 (or together if both are ready) |
-| 6.3 | **Deliberate contract break (criterion 6), done as a recorded PR:** branch `break/ownership`, change **only `src/`** so the route skips the ownership check (another member's cap returns 200). Open a PR titled "Deliberate contract break: skip ownership check". CI goes **red** and **merge is blocked**                                                                                                                                                                                         | **B**        | screenshot plus link to the red run              |
-| 6.4 | On the **same PR**, push a **separate commit** that fixes the code (restores the check), **without touching `tests/`**. CI goes green, then merge                                                                                                                                                                                                                                                                                                                                                    | **B**        | link to the green commit                         |
-| 6.5 | Log 6.3/6.4 in AI-LOG, plus any test or code Claude wrote that you changed or rejected                                                                                                                                                                                                                                                                                                                                                                                                               | **B**, **K** | entries added                                    |
-
-> 6.3/6.4 give you the evidence for **both** criterion 4 (a blocked PR plus the commit that turned it green) and criterion 6 (a deliberate break).
-
-### Day 8 (Wed Nov 25): polish and verify
-
-| #   | Task                                                                                                                                                                          | Owner         | Done when           |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------- |
-| 8.1 | **Fresh-clone test:** clone into a new folder, follow only the README, run all 4 commands, everything green. Fix the README via PR if anything's off                          | **B**         | done on B's machine |
-| 8.2 | Update `CLAUDE.md`: add **≥ 2 lines that trace back to something real** that went wrong this week, each citing the AI-LOG entry or commit. Delete generic lines               | **K** + **B** | PR merged           |
-| 8.3 | Read the AI-LOG together: each person has real Kept/Changed/Rejected entries, and the model plus estimated cost per plan is stated ("not used yet in PA#2; key capped at $X") | **K** + **B** | —                   |
-| 8.4 | History check: no secret anywhere (`git log -p \| grep -i "sk-ant"` returns nothing). Also run gitleaks if added                                                              | **K**         | clean               |
-
-### Day 9 (Thu Nov 26): submit (finish before 20:00, the deadline is 22:00)
-
-| #   | Task                                                                                                                                                                                                                                                   | Owner                       | Done when     |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------- |
-| 9.1 | `PA2.md` at the root: links to the repo, `docs/branch-protection.png`, the blocked PR (6.3), the green commit/PR (6.4), the deliberate break, and the CI run for the tag (filled in after 9.4)                                                         | **K**                       | PR merged     |
-| 9.2 | `SELF_ASSESSMENT_REPORT.md`: both members listed, 7 rows (criteria 1–7, max 15/10/10/20/25/15/5), honest claims with **an evidence link on every row**, "What we did not manage", "What we would do differently". Both agree on the total              | **B** drafts, **K** reviews | PR merged     |
-| 9.3 | Final check: everything merged, main green                                                                                                                                                                                                             | **K**                       | —             |
-| 9.4 | `git tag pa2` then `git push origin pa2`. Wait for the tag's CI run to go green and put its link in PA2.md through a final PR. Then move the tag to that final commit (`git tag -f pa2` + `git push -f origin pa2`; this moves only the tag, not main) | **K**                       | tag run green |
-| 9.5 | Zip the repo **including `.git`**, named `23127157-23127396_<total>.zip` with total = the self-assessment total                                                                                                                                        | **K**                       | —             |
-| 9.6 | Submit from **one** student account (`23127396@student.hcmus.edu.vn`)                                                                                                                                                                                  | **K**                       | submitted     |
-
----
-
-## Summary by person
-
-**Khoi (K):** repo and scaffold · CI workflow and proving it can fail · branch protection and screenshot · README · contract review as a stranger · all contract tests · history and secret check · PA2.md · tag, zip, submit.
-
-**Bao (B):** CLAUDE.md draft · `.env.example` · 3-tier permissions and `.claude/settings.json` · API key spending cap · **the contract** · endpoint code · deliberate break PR and fix · fresh-clone test · self-assessment draft.
-
-**Both:** review each other's PRs (required by protection) · AI-LOG entries **as you go**, each person logging their own work · real-story lines in CLAUDE.md.
-
-## Rules to protect your score
-
-- Never edit `tests/` and `src/` in the same commit to make something pass.
-- Never rebase, squash-rewrite or force-push `main`. Use "Create a merge commit" or "Squash and merge" on GitHub; both are fine.
-- Every claim in the self-assessment needs a link (file, commit, PR or CI run).
-- Write down real AI mistakes as they happen. They are your evidence for criteria 1 and 7.
+- Validator-rule and limit tests: in a commit before or with the code, never loosened afterwards in the commit that turns them green.
+- One part per PR. No rebase, no squash-rewrite after the fact.
+- `eval.mjs` and `data/` untouched (hashes in README).
+- No real model call in `npm test`. CI has no API key, so a stray real call fails CI.
+- Every self-assessment claim links to a file, commit, PR or CI run. Within ±10 of the real mark costs nothing.
