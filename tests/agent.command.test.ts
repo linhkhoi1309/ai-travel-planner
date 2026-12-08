@@ -23,7 +23,7 @@ import { MENU, MINUTES, PLACES } from './fixtures/placeData.js';
 
 const SAT = '2026-12-12'; // in weather.fixed.json: 80% rain at 14:00
 
-// f01Ã¢â‚¬â€œf05 from the fixtures, plus five indoor cafÃƒÂ©s so a proposal can have 8Ã¢â‚¬â€œ12 candidates.
+// f01–f05 from the fixtures, plus five indoor cafés so a proposal can have 8–12 candidates.
 const EXTRA_PLACES: Place[] = ['f06', 'f07', 'f08', 'f09', 'f10'].map((id) => ({
   ...PLACES[4]!,
   id,
@@ -32,7 +32,7 @@ const EXTRA_PLACES: Place[] = ['f06', 'f07', 'f08', 'f09', 'f10'].map((id) => ({
 const EXTRA_MENU: MenuItem[] = EXTRA_PLACES.map((p) => ({
   item_id: `${p.id}-m1`,
   place_id: p.id,
-  name: 'TrÃƒÂ  Ã„â€˜ÃƒÂ¡',
+  name: 'Trà đá',
   kind: 'drink',
   price_vnd: 30_000,
 }));
@@ -133,7 +133,13 @@ function planScript(clock: FakeClock, schedule: unknown): Step[] {
   return [
     slow(clock, 2000, toolCall('get_profile')),
     slow(clock, 2000, final(PROPOSAL)),
-    slow(clock, 2000, toolCall('compute_cost', { stops: VALID.stops })),
+    slow(
+      clock,
+      2000,
+      toolCall('compute_cost', {
+        stops: VALID.stops.map(({ place_id, item_ids }) => ({ place_id, item_ids })),
+      }),
+    ),
     slow(clock, 2000, final(schedule)),
   ];
 }
