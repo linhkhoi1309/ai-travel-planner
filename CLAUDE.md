@@ -5,7 +5,7 @@ AI Travel Planner (CSC13114, 23KTPM1), team Khoi + Bao. PA#3 (due 2026-12-10 22:
 ## Stack
 
 - TypeScript (strict, `noUncheckedIndexedAccess`), Node 22, ESM (`"type": "module"`, relative imports end in `.js`).
-- Express 5, `zod` for every schema, SQLite through `node:sqlite`. The PA#2 in-memory store and auth stub (`src/store.ts`, `src/auth.ts`) stay for the contract tests until the database replaces them.
+- Express 5, `zod` for every schema, SQLite through `node:sqlite` (`src/db.ts`, Node 22.13+). Sign-in with email + password; the session is an httpOnly cookie or the same token as `Bearer`.
 - Model: Anthropic `claude-haiku-4-5-20251001` through `@anthropic-ai/sdk`, behind a `ModelClient` interface; tests use a fake client.
 - Shared data in `data/` and `eval/`, published files kept byte for byte (`.gitattributes`, `.prettierignore`).
 - Vitest + Supertest, ESLint (typescript-eslint), Prettier, `tsc --noEmit`. GitHub Actions, job `checks`. Deployed on Railway.
@@ -28,7 +28,7 @@ CI runs the audit and the four checks, in this order, as separate steps (after a
 
 - `docs/contract/spending-cap.md` is the spec for `PUT /v1/groups/{groupId}/members/{userId}/spending-cap`. If code and contract disagree, the code is wrong. Change the contract only in its own commit that says why, with a changelog line.
 - Errors are RFC 9457 problem details built with `src/problem.ts`. Money is an integer number of VND, never a float or a string.
-- `createApp()` returns a fresh app and store seeded from contract Appendix A, so each test starts clean.
+- `createApp()` with no `db` returns a fresh in-memory database seeded from contract Appendix A, with the stub token on, so each test starts clean. A `db` passed in (the deployment) gets neither.
 - One task per branch, one PR per task, reviewed by the other teammate. Update the status table in `docs/PLAN.md` in the PR that finishes a task.
 - Record every assistant-assisted task in `AI-LOG.md` (Tool / Asked for / Kept / Changed / Rejected), as it happens.
 - Check a command's exit code by running it bare. `cmd | tail; echo $?` reports `tail`'s exit code, which is how a broken check once looked green (AI-LOG 2026-11-18, scaffold).

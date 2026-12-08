@@ -28,7 +28,7 @@ Last updated: 2026-12-08 by Bao.
 | 1.2 Auth + database                            | B     | In review (tests first: bcd2c38) | feat/auth-db |
 | 1.3 `compute_cost`                             | K     | Done                             | #22          |
 | 1.4 Validator V1–V5 (tests first)              | K     | Done                             | #23          |
-| 2.1 Groups + invites + caps on the DB          | B     | To do                            |              |
+| 2.1 Groups + invites + caps on the DB          | B     | In review (tests first: 7114143) | feat/groups  |
 | 2.2 The seven tools                            | K     | Done                             | #24          |
 | 2.3 Agent loop + limits (tests first)          | K     | Done                             | #25          |
 | 2.4 Anthropic client                           | K     | To do                            |              |
