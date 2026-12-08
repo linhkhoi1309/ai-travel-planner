@@ -93,23 +93,23 @@ Anthropic **Claude Haiku 5.5** (`claude-haiku-5-5`), called only from the backen
 
 Each part's tests landed in a commit before its code, and no test was changed in the commit that made it pass. The history is merged with merge commits, never rebased.
 
-| Part                                    | Tests commit                                    | Then the code |
-| --------------------------------------- | ----------------------------------------------- | ------------- |
-| Schemas for the model's output          | `b6a794a`                                       | task 0.4      |
-| `compute_cost`                          | `7ab972f`                                       | task 1.3      |
-| **Validator V1–V5**                     | `f578644`                                       | task 1.4      |
-| Search and data loading                 | `8504f50`                                       | task 1.1      |
-| Sign-in and the database                | `bcd2c38`                                       | task 1.2      |
-| Groups, invites, caps                   | `7114143`                                       | task 2.1      |
-| The seven tools                         | `3b63373`                                       | task 2.2      |
-| **The agent loop and the three limits** | `a04d482`                                       | task 2.3      |
-| The Anthropic client                    | `fcd14cd`, `316e5ee`, `e1a60ff`                 | task 2.4      |
-| Cost per plan                           | `67eb4f5`, `658c95e`                            | task 3.3      |
-| Live forecast                           | `f0f601d`                                       | `get_weather` |
-| Drafts, confirmations and Save          | `fdb2105`, `681a4a1`                            | task 2.5      |
-| Screens served by the API               | `f35eb1e`                                       | task 2.6      |
-| Test accounts                           | see the `test(deploy)` commit on `chore/deploy` | task 3.4      |
-| ⏳ TO FILL                              | the agent command (3.1)                         |               |
+| Part                                    | Tests commit                    | Then the code |
+| --------------------------------------- | ------------------------------- | ------------- |
+| Schemas for the model's output          | `b6a794a`                       | task 0.4      |
+| `compute_cost`                          | `7ab972f`                       | task 1.3      |
+| **Validator V1–V5**                     | `f578644`                       | task 1.4      |
+| Search and data loading                 | `8504f50`                       | task 1.1      |
+| Sign-in and the database                | `bcd2c38`                       | task 1.2      |
+| Groups, invites, caps                   | `7114143`                       | task 2.1      |
+| The seven tools                         | `3b63373`                       | task 2.2      |
+| **The agent loop and the three limits** | `a04d482`                       | task 2.3      |
+| The Anthropic client                    | `fcd14cd`, `316e5ee`, `e1a60ff` | task 2.4      |
+| Cost per plan                           | `67eb4f5`, `658c95e`            | task 3.3      |
+| Live forecast                           | `f0f601d`                       | `get_weather` |
+| Drafts, confirmations and Save          | `fdb2105`, `681a4a1`            | task 2.5      |
+| Screens served by the API               | `f35eb1e`                       | task 2.6      |
+| Test accounts                           | `96ae740`                       | task 3.4      |
+| ⏳ TO FILL                              | the agent command (3.1)         |               |
 
 ## 8. What we did not manage
 
