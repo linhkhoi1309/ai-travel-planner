@@ -6,7 +6,7 @@ AI Travel Planner (CSC13114, 23KTPM1), team Khoi + Bao. PA#3 (due 2026-12-10 22:
 
 - TypeScript (strict, `noUncheckedIndexedAccess`), Node 22, ESM (`"type": "module"`, relative imports end in `.js`).
 - Express 5, `zod` for every schema, SQLite through `node:sqlite`. The PA#2 in-memory store and auth stub (`src/store.ts`, `src/auth.ts`) stay for the contract tests until the database replaces them.
-- Model: Anthropic `claude-haiku-4-5-20251001` through `@anthropic-ai/sdk`, behind a `ModelClient` interface; tests use a fake client.
+- Model: Anthropic `claude-haiku-5-5` (Haiku 5.5) through `@anthropic-ai/sdk`, behind a `ModelClient` interface; tests use a fake client.
 - Shared data in `data/` and `eval/`, published files kept byte for byte (`.gitattributes`, `.prettierignore`).
 - Vitest + Supertest, ESLint (typescript-eslint), Prettier, `tsc --noEmit`. GitHub Actions, job `checks`. Deployed on Railway.
 
