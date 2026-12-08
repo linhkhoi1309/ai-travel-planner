@@ -13,12 +13,10 @@ import { join } from 'node:path';
 import { createModelClient } from '../agent/anthropic.js';
 import { build, newBudget, propose, type RunLogRecord } from '../agent/loop.js';
 import { systemClock } from '../agent/model.js';
+import { costUsd } from '../agent/pricing.js';
 import type { ToolContext } from '../agent/tools/context.js';
 import { loadData } from '../data/load.js';
 import { searchPlaces } from '../places/search.js';
-
-// Haiku 4.5 list prices, USD per million tokens.
-const USD_PER_MTOK = { input: 1, output: 5 };
 
 const model = createModelClient();
 if (!model) {
@@ -91,12 +89,13 @@ if (a.result) {
   if (b.problems.length > 0) console.log('  problems:', b.problems);
 }
 
-const { calls, inputTokens, outputTokens } = model.usage;
-const usd = (inputTokens * USD_PER_MTOK.input + outputTokens * USD_PER_MTOK.output) / 1_000_000;
+// Tokens from the loop's budget: the same counter the run log's model records come from.
+const { modelCalls, inputTokens, outputTokens } = budget;
+const usd = costUsd(model.model, budget);
 console.log(
   `budget: ${budget.toolCalls} tool calls, ${(budget.ms / 1000).toFixed(1)} s, ${budget.repairs} repairs`,
 );
 console.log(
-  `usage: ${calls} model calls, ${inputTokens} in + ${outputTokens} out tokens ≈ $${usd.toFixed(4)}`,
+  `usage: ${model.model}, ${modelCalls} model calls, ${inputTokens} in + ${outputTokens} out tokens = $${usd.toFixed(6)}`,
 );
 console.log(`log: ${logFile}`);

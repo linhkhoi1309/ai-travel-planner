@@ -41,7 +41,13 @@ export class AnthropicClient implements ModelClient {
     this.usage.calls++;
     this.usage.inputTokens += response.usage.input_tokens;
     this.usage.outputTokens += response.usage.output_tokens;
-    return fromAnthropicMessage(response);
+    return {
+      ...fromAnthropicMessage(response),
+      usage: {
+        inputTokens: response.usage.input_tokens,
+        outputTokens: response.usage.output_tokens,
+      },
+    };
   }
 }
 

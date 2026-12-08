@@ -36,7 +36,7 @@ Last updated: 2026-12-08 by Khoi.
 | 2.6 Web screens                                | B     | To do                            |          |
 | 3.1 Agent command                              | K     | To do                            |          |
 | 3.2 Committed run + `eval.mjs` report          | K     | To do                            |          |
-| 3.3 Cost per plan with arithmetic              | K     | To do                            |          |
+| 3.3 Cost per plan with arithmetic              | K     | In review: $0.086 average        | #30      |
 | 3.4 Deploy + checklist on the URL              | B     | To do                            |          |
 | 3.5 Recording ≤ 5 min                          | B     | To do                            |          |
 | 3.6 `PA3.md`                                   | K     | To do                            |          |
