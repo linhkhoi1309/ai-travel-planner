@@ -4,7 +4,7 @@
 // two confirmations is not counted. When a limit is reached the loop stops and
 // returns the best draft so far, which stays private and still goes through
 // Save and the validator.
-import { computeCost, type CostBreakdown } from '../cost.js';
+import { computeCost, perPersonLimitVnd, type CostBreakdown } from '../cost.js';
 import { validatePlan, type ValidationResult } from '../validator/index.js';
 import type { ChatMessage, Clock, ModelClient } from './model.js';
 import {
@@ -120,6 +120,7 @@ export function build(
     input.pinned,
     input.removed,
     groupProfile(ctx),
+    perPersonLimitVnd(toPlanContext(ctx)),
     budgetLeft(budget),
   );
   return converse('build', SYSTEM_BUILD, message, {

@@ -36,9 +36,11 @@ export const SYSTEM_BUILD = `${COMMON}
 Phase B, build. The user has confirmed the candidates: every pinned place must be in the schedule, no removed place may be.
 The members' interests and limits are given below, so you do not need get_profile. Call get_menu once with place_ids for every place you plan to use, then get_travel_time once with ids, and get_weather if a stop is outdoors. compute_cost and validate_plan are optional: your answer is validated anyway and every violation is sent back to you.
 Answer {"stops": [{"date": "YYYY-MM-DD", "place_id", "start": "HH:MM", "end": "HH:MM", "item_ids": [...]}]}:
-- each stop fits inside one opening period of its place on that date;
-- the gap between two stops is at least the motorbike time between them;
-- item_ids come from the place's menu (a ticket is an item); what each member spends stays within their limit, and the group within its total;
+- 4 to 6 stops are enough; the plan need not fill the whole window;
+- each stop fits inside one opening period of its place on that date, ending at least 5 minutes before it closes;
+- the gap between two stops is the motorbike time plus at least 5 minutes;
+- item_ids are what ONE member buys at that stop, from the place's menu (a ticket is an item); every member buys the same, so never repeat an item per member;
+- the sum of the items of all stops stays within per_person_limit_vnd (prefer free places and cheap items when it is low);
 - no outdoor stop in an hour with more than 60% chance of rain.`;
 
 export function proposeMessage(
@@ -62,6 +64,7 @@ export function buildMessage(
   pinned: string[],
   removed: string[],
   profile: ReturnType<typeof groupProfile>,
+  perPersonLimitVnd: number | null,
   budget: BudgetLeft,
 ): string {
   const removedSet = new Set(removed);
@@ -71,6 +74,7 @@ export function buildMessage(
     window: { start: request.start, end: request.end },
     budget,
     ...profile,
+    per_person_limit_vnd: perPersonLimitVnd,
     candidates: proposal.candidates
       .filter((c) => !removedSet.has(c.place_id))
       .map((c) => ({ place_id: c.place_id, reason: c.reason })),
