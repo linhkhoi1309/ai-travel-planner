@@ -16,7 +16,7 @@ This is the first time the agent runs for real. The grader checks five things: *
 
 ## Team status (update this table in every PR that finishes a task)
 
-Last updated: 2026-12-08 by Khoi.
+Last updated: 2026-12-08 by Bao.
 
 | Task                                           | Owner | Status                           | Evidence |
 | ---------------------------------------------- | ----- | -------------------------------- | -------- |
@@ -24,13 +24,13 @@ Last updated: 2026-12-08 by Khoi.
 | 0.2 Railway service + volume + variables       | B     | To do                            |          |
 | 0.3 Setup PR (data, deps, Haiku, Never list)   | K     | Done                             | #20      |
 | 0.4 Interface stubs (schemas, cost, validator) | K     | Done                             | #21      |
-| 1.1 Data loading + search                      | B     | To do                            |          |
+| 1.1 Data loading + search                      | B     | In review (tests first: 8504f50) | #26      |
 | 1.2 Auth + database                            | B     | To do                            |          |
 | 1.3 `compute_cost`                             | K     | Done                             | #22      |
 | 1.4 Validator V1–V5 (tests first)              | K     | Done                             | #23      |
 | 2.1 Groups + invites + caps on the DB          | B     | To do                            |          |
 | 2.2 The seven tools                            | K     | Done                             | #24      |
-| 2.3 Agent loop + limits (tests first)          | K     | In review                        | #25      |
+| 2.3 Agent loop + limits (tests first)          | K     | Done                             | #25      |
 | 2.4 Anthropic client                           | K     | To do                            |          |
 | 2.5 Drafts, confirmations, Save (tests first)  | B     | To do                            |          |
 | 2.6 Web screens                                | B     | To do                            |          |

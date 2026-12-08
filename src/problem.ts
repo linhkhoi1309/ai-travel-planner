@@ -1,4 +1,5 @@
 import type { Response } from 'express';
+import type { z } from 'zod';
 
 // RFC 9457 problem details. Slugs, statuses and titles come from
 // docs/contract/spending-cap.md section 2; keep the two in step.
@@ -15,6 +16,7 @@ export const PROBLEMS = {
   validation: { status: 400, title: 'Invalid request' },
   'cap-exceeds-group-total': { status: 422, title: 'Cap exceeds group total' },
   'method-not-allowed': { status: 405, title: 'Method not allowed' },
+  'place-not-found': { status: 404, title: 'Place not found' },
   internal: { status: 500, title: 'Internal error' },
 } as const;
 
@@ -36,4 +38,12 @@ export function sendProblem(
     .status(status)
     .type('application/problem+json')
     .send(JSON.stringify({ type: PROBLEM_BASE + slug, title, status, detail, ...extensions }));
+}
+
+/** zod issues as RFC 6901 pointers, the shape of the `errors` extension. */
+export function zodFieldErrors(error: z.ZodError): FieldError[] {
+  return error.issues.map((issue) => ({
+    pointer: issue.path.map((key) => '/' + String(key)).join(''),
+    detail: issue.message,
+  }));
 }
