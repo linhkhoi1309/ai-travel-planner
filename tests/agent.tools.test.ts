@@ -378,3 +378,32 @@ describe('validate_plan', () => {
     ).toBe(false);
   });
 });
+
+describe('get_menu with several places (one call for every menu of a schedule)', () => {
+  it('returns the menu of each place, in the order asked', () => {
+    const out = ok('get_menu', { place_ids: ['f02', 'f01'] });
+
+    expect((out.menus as { place_id: string }[]).map((m) => m.place_id)).toEqual(['f02', 'f01']);
+    expect(out.menus).toContainEqual({
+      place_id: 'f01',
+      items: [
+        { item_id: 'f01-m1', name: 'Adult ticket', kind: 'ticket', price_vnd: 60_000 },
+        { item_id: 'f01-m2', name: 'Student ticket', kind: 'ticket', price_vnd: 0 },
+      ],
+    });
+  });
+
+  it('refuses place_id and place_ids together, and neither', () => {
+    expect(runTool('get_menu', { place_id: 'f01', place_ids: ['f02'] }, toolCtx()).ok).toBe(false);
+    expect(runTool('get_menu', {}, toolCtx()).ok).toBe(false);
+  });
+
+  it('refuses more than 12 places in one call', () => {
+    const place_ids = Array.from({ length: 13 }, (_, i) => `f0${(i % 5) + 1}`);
+    expect(error('get_menu', { place_ids })).toContain('place_ids');
+  });
+
+  it('answers an unknown place in the list with a tool error naming it', () => {
+    expect(error('get_menu', { place_ids: ['f01', 'x99'] })).toContain('x99');
+  });
+});

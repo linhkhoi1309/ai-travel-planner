@@ -200,10 +200,10 @@ Kept: 25 tests committed first (a04d482, red), then the code. The limits are con
 Changed: every test passed on the first run, which by itself proves nothing, so each limit was broken on purpose (13 calls allowed, 3 repairs allowed, no abort, no time check after a model call, removed places kept, time not shared between phases) and each break failed at least one test; the file was then restored. `tsc` refused the test file because the `PROPOSAL` fixture's `slot` was inferred as `string`; it was fixed in its own test-only commit (06b06f3) by typing the fixture as `Proposal`, with no assertion changed.
 Rejected: enforcing 90 seconds only by checking the clock between calls. A model call that hangs would run past the limit, so each call is aborted at the deadline, and a test with a model that never answers checks it.
 
-## 2026-12-08 — review and merge of PRs #19–#25 (Bao)
+## 2026-12-08 — review and merge of PRs #19–#25 and #28 (Bao)
 
 Tool: Claude Code (Claude Opus 5.5).
-Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools), then the agent loop (#25), and merge them.
+Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools), then the agent loop (#25) and the Anthropic client (#28), and merge them.
 Kept: one review per PR, after the four checks ran bare on the top of the stack (227 tests) and the sha256 of each file in `data/` matched the README table. Each PR was brought up to date with `main` by a merge (`gh pr update-branch`), never a rebase, and merged with a merge commit, so the tests-first commits stay in the history (criterion 6).
 Changed: merging #20 with `--delete-branch` deleted the base branch of #21, and GitHub closed #21 instead of retargeting it. The branch was recreated at the same commit, #21 reopened and pointed at `main`, and the rest of the stack was merged with each base retargeted by hand before its base branch was touched. Review note left on #21: the schedule's `HH:MM` stops at 23:59, so a stop that runs past midnight has to start on the next date.
 Rejected: `gh pr merge --admin` to skip the "branch is behind" block on #20. The block is branch protection working; the branch was updated and CI re-ran instead.
@@ -215,6 +215,14 @@ Asked for: `loadData()` for `data/`, place search, `GET /v1/places` and `GET /v1
 Kept: 26 tests committed first (8504f50, red), then the code, with no test changed. `searchPlaces()` is one function behind both the route and the `search_places` tool, and "open at" uses Khoi's `src/data/hours.ts`, so the screens and the agent read a midday break and a 26:00 close the same way. Travel times are looked up through `place_ids`, as `data/README.md` says, and a test pins the 0 m / 3 min pair in one building.
 Changed: the first plan filtered incomplete places inside the search. That would hide them from people browsing, and the tool already drops them; the search now keeps them and a test checks both sides (listed by the route, never returned by the tool). `createApp()` loads `data/` once per process instead of on every call, because the contract tests build an app per test.
 Rejected: an `express.json()` in front of the new router. Search reads only the query string; the PA#2 rule about the spending-cap route still holds.
+
+## 2026-12-08 — the Anthropic client and the first real runs (Khoi, task 2.4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the real model client behind `ModelClient`, used only when `ANTHROPIC_API_KEY` is set and never imported by tests, then one real plan.
+Kept: the translation to the Messages API in `src/agent/anthropicFormat.ts`, which imports only SDK types, with 8 tests committed first (fcd14cd). `AnthropicClient` passes the loop's `AbortSignal` and adds up token usage; SDK retries are off, so a retry cannot spend the 90 seconds without the loop seeing it. `src/cli/try-agent.ts` runs one plan with two made-up members and the real data, logging to `logs/runs/` (gitignored); no run log contains a name, email or user id.
+Changed: the real runs, all for Saturday 2026-12-12 with caps 400,000 and 250,000 VND and a group total of 600,000. Run 1 was refused with 401 "Invalid bearer token" until the key in `.env` was replaced (the assistant never opened `.env`). Run 2 stopped at 12 tool calls with no schedule: phase A spent 11 calls on 4 searches and 6 single menus, and phase B re-fetched the profile. Tests first (316e5ee), then `get_menu` took `place_ids`, each phase's first message stated the calls and seconds left, and phase B got the profile. Run 3 built a schedule but stopped after 2 repairs, at 445,000 VND per person: the model had repeated every item once per member and planned 8 stops with 1-minute margins. Tests first (e1a60ff), then phase B was given `per_person_limit_vnd`, computed in code, and the prompt said item_ids are per person, 4–6 stops, 5-minute margins. Run 4: a valid plan with no repairs, 5 stops from 08:00 to 20:00, 235,000 VND per person, 9 tool calls, 36.3 s, 48,856 input + 3,591 output tokens, about $0.067.
+Rejected: raising the 12-call limit or giving each phase its own budget, which would have made run 2 pass. The limits stay as they are; the fix was fewer, larger tool calls and telling the model its budget. The rain rule was not exercised (no live forecast yet).
 
 ## 2026-12-08 — auth and the database (Bao, task 1.2)
 

@@ -80,6 +80,20 @@ export function computeCost(
   };
 }
 
+/**
+ * The most one member may spend on a plan, since every member follows the
+ * same schedule: the lowest member limit, and the group total split evenly
+ * (rounded down). Null when no amount, cap or total applies.
+ */
+export function perPersonLimitVnd(ctx: PlanContext): number | null {
+  const lowestCap = minOrNull(ctx.members.map((m) => m.capVnd));
+  const share =
+    ctx.groupTotalVnd !== null && ctx.members.length > 0
+      ? Math.floor(ctx.groupTotalVnd / ctx.members.length)
+      : null;
+  return minOrNull([...ctx.members.map((m) => m.amountVnd), lowestCap, share]);
+}
+
 function minOrNull(values: (number | null)[]): number | null {
   const present = values.filter((v): v is number => v !== null);
   return present.length > 0 ? Math.min(...present) : null;

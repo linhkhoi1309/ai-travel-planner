@@ -46,6 +46,20 @@ export function memberRef(index: number): string {
   return `member_${index + 1}`;
 }
 
+/** The group as the model may see it: member_n, interests, visited places and money limits; never names or emails. */
+export function groupProfile(ctx: ToolContext) {
+  return {
+    members: ctx.members.map((m, i) => ({
+      member: memberRef(i),
+      interests: m.interests,
+      visited_place_ids: m.visitedPlaceIds,
+      amount_vnd: m.amountVnd,
+      cap_vnd: m.capVnd,
+    })),
+    group_total_vnd: ctx.groupTotalVnd,
+  };
+}
+
 /** The anonymous view compute_cost and validate_plan work on. */
 export function toPlanContext(ctx: ToolContext): PlanContext {
   return {

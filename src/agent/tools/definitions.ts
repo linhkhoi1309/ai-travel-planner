@@ -8,7 +8,7 @@ import { hasOpeningHours } from '../../data/hours.js';
 import type { Place } from '../../data/types.js';
 import { validatePlan } from '../../validator/index.js';
 import { ItemId, PlaceId, ScheduleSchema } from '../schemas.js';
-import { memberRef, toPlanContext, type ToolContext } from './context.js';
+import { groupProfile, toPlanContext, type ToolContext } from './context.js';
 
 /** A call the model can correct: an unknown place, a missing travel time. Sent back as a tool error. */
 export class ToolError extends Error {
@@ -28,6 +28,8 @@ function tool<S extends z.ZodType>(t: Tool<S>): Tool {
 
 /** search_places returns at most this many places, so a broad search cannot fill the context. */
 export const SEARCH_LIMIT = 20;
+/** get_menu takes at most this many places in one call. */
+export const MENU_IDS_LIMIT = 12;
 /** get_travel_time takes at most this many places in one call (132 legs). */
 export const TRAVEL_IDS_LIMIT = 12;
 
@@ -42,6 +44,20 @@ function isComplete(place: Place, ctx: ToolContext): boolean {
     place.ticket_price_vnd !== null &&
     (ctx.data.menuByPlace.get(place.id)?.length ?? 0) > 0
   );
+}
+
+function menuOf(ctx: ToolContext, place_id: string) {
+  const items = ctx.data.places.has(place_id) ? ctx.data.menuByPlace.get(place_id) : undefined;
+  if (!items) throw new ToolError(`unknown place ${place_id}`);
+  return {
+    place_id,
+    items: items.map((i) => ({
+      item_id: i.item_id,
+      name: i.name,
+      kind: i.kind,
+      price_vnd: i.price_vnd,
+    })),
+  };
 }
 
 function leg(ctx: ToolContext, from_id: string, to_id: string) {
@@ -59,16 +75,7 @@ export const TOOLS: Tool[] = [
     description:
       'The interests, visited places and money limits of each member of the group being planned for, as member_1…member_n. Takes no arguments.',
     input: z.strictObject({}),
-    run: (_input, ctx) => ({
-      members: ctx.members.map((m, i) => ({
-        member: memberRef(i),
-        interests: m.interests,
-        visited_place_ids: m.visitedPlaceIds,
-        amount_vnd: m.amountVnd,
-        cap_vnd: m.capVnd,
-      })),
-      group_total_vnd: ctx.groupTotalVnd,
-    }),
+    run: (_input, ctx) => groupProfile(ctx),
   }),
 
   tool({
@@ -102,22 +109,19 @@ export const TOOLS: Tool[] = [
 
   tool({
     name: 'get_menu',
-    description:
-      "A place's menu: tickets, food, drinks and services with their prices in VND. Choose stop items from here; the ticket is one of the items.",
-    input: z.strictObject({ place_id: PlaceId }),
-    run: ({ place_id }, ctx) => {
-      const items = ctx.data.places.has(place_id) ? ctx.data.menuByPlace.get(place_id) : undefined;
-      if (!items) throw new ToolError(`unknown place ${place_id}`);
-      return {
-        place_id,
-        items: items.map((i) => ({
-          item_id: i.item_id,
-          name: i.name,
-          kind: i.kind,
-          price_vnd: i.price_vnd,
-        })),
-      };
-    },
+    description: `Menus: tickets, food, drinks and services with their prices in VND. Choose stop items from here; the ticket is one of the items. Send place_id for one place, or place_ids (up to ${MENU_IDS_LIMIT}) to get every menu of a schedule in one call.`,
+    input: z
+      .strictObject({
+        place_id: PlaceId.optional(),
+        place_ids: z.array(PlaceId).min(1).max(MENU_IDS_LIMIT).optional(),
+      })
+      .refine((i) => (i.place_id === undefined) !== (i.place_ids === undefined), {
+        message: 'send either place_id or place_ids',
+      }),
+    run: ({ place_id, place_ids }, ctx) =>
+      place_ids === undefined
+        ? menuOf(ctx, place_id!)
+        : { menus: place_ids.map((id) => menuOf(ctx, id)) },
   }),
 
   tool({
