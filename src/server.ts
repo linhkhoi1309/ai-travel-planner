@@ -2,7 +2,7 @@ import { createModelClient } from './agent/anthropic.js';
 import { fileRunLog } from './agent/runLog.js';
 import { createApp } from './app.js';
 import { openDb } from './db.js';
-import { openMeteo } from './weather/source.js';
+import { createForecastProvider } from './weather/openMeteo.js';
 
 const port = Number(process.env.PORT ?? 3000);
 const production = process.env.NODE_ENV === 'production';
@@ -12,6 +12,10 @@ if (production && (!sessionSecret || sessionSecret.length < 32)) {
   console.error('SESSION_SECRET must be set (32+ characters) in production.');
   process.exit(1);
 }
+
+// Fetched once at boot to warm the cache: Open-Meteo can take over 10 s.
+const forecast = createForecastProvider();
+forecast.get().catch((err: unknown) => console.warn(`weather: ${String(err)}`));
 
 const db = openDb(process.env.DATABASE_PATH ?? 'app.db');
 
@@ -23,7 +27,7 @@ createApp({
   db,
   sessionSecret,
   secureCookies: production,
-  weather: openMeteo(),
+  weather: () => forecast.get(),
   agent: model
     ? { model, onRunLog: fileRunLog(process.env.RUN_LOG_DIR ?? 'logs/runs') }
     : undefined,

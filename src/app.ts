@@ -11,6 +11,7 @@ import { draftsRouter, type AgentOptions } from './routes/drafts.js';
 import { groupsRouter } from './routes/groups.js';
 import { placesRouter } from './routes/places.js';
 import { seedAppendixA } from './seed.js';
+import { WeatherUnavailableError } from './weather/openMeteo.js';
 import { noForecast, type WeatherProvider } from './weather/source.js';
 import { spendingCapRouter } from './routes/spendingCap.js';
 
@@ -77,6 +78,15 @@ export function createApp(options: AppOptions = {}) {
   const onError: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) {
       next(err);
+      return;
+    }
+    // No forecast: never plan or save as if it were dry (V5).
+    if (err instanceof WeatherUnavailableError) {
+      sendProblem(
+        res,
+        'weather-unavailable',
+        'No weather forecast right now; try again in a minute.',
+      );
       return;
     }
     // Body parser errors on the JSON routes are the client's, not ours.

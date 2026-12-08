@@ -27,6 +27,7 @@ export const PROBLEMS = {
   'agent-busy': { status: 409, title: 'Agent busy' },
   'plan-invalid': { status: 422, title: 'Plan breaks the rules' },
   'agent-unavailable': { status: 503, title: 'Agent unavailable' },
+  'weather-unavailable': { status: 503, title: 'Weather forecast unavailable' },
   internal: { status: 500, title: 'Internal error' },
 } as const;
 
