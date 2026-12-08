@@ -442,3 +442,20 @@ describe('what each phase is told at the start', () => {
     });
   });
 });
+
+describe('the spending limit given to phase B', () => {
+  it('is the lowest of each member limit and the group total split evenly, computed in code', async () => {
+    const tight = makeToolContext({ groupTotalVnd: 200_000 }); // 100,000 each, below both caps
+    const a = setup([final(VALID)]);
+    await build(buildInput(), a.ctx, a.deps, newBudget());
+    const b = setup([final(VALID)]);
+    await build(buildInput(), tight, b.deps, newBudget());
+
+    const first = (m: FakeModelClient) => {
+      const msg = m.requests[0]!.messages[0]!;
+      return msg.role === 'user' ? JSON.parse(msg.text) : null;
+    };
+    expect(first(a.model)).toMatchObject({ per_person_limit_vnd: 150_000 });
+    expect(first(b.model)).toMatchObject({ per_person_limit_vnd: 100_000 });
+  });
+});
