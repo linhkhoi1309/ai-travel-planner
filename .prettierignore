@@ -2,3 +2,6 @@ node_modules
 dist
 coverage
 package-lock.json
+# published course files, kept byte for byte
+data
+eval

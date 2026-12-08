@@ -41,14 +41,27 @@ gitleaks git --redact --verbose .
 npm run dev   # http://localhost:3000/health
 ```
 
+## Place data
+
+We use the class's shared place data, **`atp-data-export`**, published by the product owners (places checked on 24/11/2026; `places.json` dated 03/12/2026): 150 places, 602 menu items and the motorbike travel-time matrix. The files are in [`data/`](data/), copied from the published zip **byte for byte** and never edited. `.gitattributes` turns off line-ending conversion for them and `.prettierignore` skips them. Its own README (in Vietnamese) is [`data/README.md`](data/README.md).
+
+| File                      | sha256                                                             |
+| ------------------------- | ------------------------------------------------------------------ |
+| `places.json`             | `b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730` |
+| `menu_items.json`         | `39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c` |
+| `travel_time_matrix.json` | `9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46` |
+| `README.md`               | `cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7` |
+
+Check them with `sha256sum data/*`.
+
 ## Model and spending cap
 
 |                           |                                                                                                                                                                                                                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider and model        | Anthropic, Claude Sonnet 5.5 (`MODEL_NAME=claude-sonnet-5-5`)                                                                                                                                                                                               |
+| Provider and model        | Anthropic, Claude Haiku 4.5 (`MODEL_NAME=claude-haiku-4-5-20251001`). Chosen in PA#3 over Sonnet 5.5, named in PA#2, so that development, the deployment and the committed eval run fit the $5 cap                                                          |
 | Spending cap              | **$5 per month**, as the organization's monthly spend limit in the Anthropic Console (it also applies to the workspace that holds the key). The account is prepaid with $5 of credit and auto-reload is off, so API requests stop when the balance runs out |
 | Where the key lives       | `ANTHROPIC_API_KEY` in the backend's local `.env` only. Never in the browser bundle, the repository, a log or CI                                                                                                                                            |
-| Cost of one plan          | Not measured yet: PA#2 makes no model calls. We measure it when the agent runs in PA#3 and record it here and in `AI-LOG.md`                                                                                                                                |
+| Cost of one plan          | Not measured yet. We measure it from the token usage of the committed PA#3 run and write it here and in `AI-LOG.md`, with the arithmetic                                                                                                                    |
 | What is sent to the model | Only places and interests, never names or email addresses (brief, section 3)                                                                                                                                                                                |
 
 There is no model client in PA#2. When one is added, unit and contract tests mock it and never call a real model (`CLAUDE.md`, Never).

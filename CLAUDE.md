@@ -1,12 +1,14 @@
 # CLAUDE.md
 
-AI Travel Planner backend (CSC13114, 23KTPM1), team Khoi + Bao. PA#2 (due 2026-11-26 22:00) is the harness: checks, CI that blocks a merge, and one endpoint contract with tests. The plan and who owns what are in `docs/PLAN.md`. Written deliverables are in English.
+AI Travel Planner (CSC13114, 23KTPM1), team Khoi + Bao. PA#3 (due 2026-12-10 22:00) runs the agent for real: search and groups over the shared data, the agent through seven tools with hard limits, two confirmations, the backend validator, and an agent command with one eval run. The plan and who owns what are in `docs/PLAN.md` (PA#2's in `docs/PLAN-PA2.md`). Written deliverables are in English.
 
 ## Stack
 
 - TypeScript (strict, `noUncheckedIndexedAccess`), Node 22, ESM (`"type": "module"`, relative imports end in `.js`).
-- Express 5. In-memory store (`src/store.ts`), auth stub (`src/auth.ts`). No database and no model calls in PA#2.
-- Vitest + Supertest, ESLint (typescript-eslint), Prettier, `tsc --noEmit`. GitHub Actions, job `checks`.
+- Express 5, `zod` for every schema, SQLite through `node:sqlite`. The PA#2 in-memory store and auth stub (`src/store.ts`, `src/auth.ts`) stay for the contract tests until the database replaces them.
+- Model: Anthropic `claude-haiku-4-5-20251001` through `@anthropic-ai/sdk`, behind a `ModelClient` interface; tests use a fake client.
+- Shared data in `data/` and `eval/`, published files kept byte for byte (`.gitattributes`, `.prettierignore`).
+- Vitest + Supertest, ESLint (typescript-eslint), Prettier, `tsc --noEmit`. GitHub Actions, job `checks`. Deployed on Railway.
 
 ## Commands
 
@@ -37,10 +39,14 @@ CI runs the audit and the four checks, in this order, as separate steps (after a
 
 ## Never
 
-- Never put a model API key in the browser bundle, the repo or a log. Keys live in the backend `.env` only.
-- Never make a real model call in unit tests; mock the model client.
-- Never let the model read the database or do money math: data only through the backend tools, money only in code. Never send names or email addresses to a model.
-- Never edit a test, the eval data or a validator rule to make a check pass. Never change `tests/` and `src/` in the same commit to turn a check green.
+- Never put a model API key in the browser bundle, the repo or a log. Keys live in the backend `.env` (Railway variables in production) only, never in a `VITE_` or `NEXT_PUBLIC_` variable.
+- Never make a real model call in unit tests; use the fake model client, fixture data and the fixed weather file. Tests must pass with the network cut.
+- Never let the model read the database or do money math: data only through the seven tools, money only from `compute_cost`. Never use a total or per-person cost from the model's output. Never send names or email addresses to a model.
+- Never read the user or the group from a tool's arguments: tools take them from the session context, and tool input schemas have no `userId` or `groupId`.
+- Never let a draft reach other members before Save: draft endpoints answer 404 to anyone but the owner, and Save always runs the validator, also after a limit warning.
+- Never enforce the limits (2 repair rounds, 12 tool calls, 90 s) only in a prompt; they live in the agent loop, each with a fake-model test.
+- Never write `toolCalls` or `seconds` in `plans.jsonl` from anything but the counter that writes `tool-log.jsonl`.
+- Never edit a test, `eval/eval.mjs`, the files in `data/` or a validator rule to make a check pass. Never loosen a test in the commit that turns it green, and never change `tests/` and `src/` in the same commit to turn a check green.
 - Never add `|| true` or `continue-on-error` to CI. A check that cannot fail proves nothing.
 - Never push to `main`, force-push, or rebase shared history. Never `gh pr merge --admin` past a red or unreviewed PR (AI-LOG 2026-11-18, Day 2).
 - Never commit `.env` or the course files (rubric, brief, templates, IA#3 `CONTRACT.md`); keep them outside the repo folder, or Prettier checks them locally (AI-LOG 2026-11-18, Bao).
