@@ -20,6 +20,35 @@ const MIGRATIONS: string[] = [
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      expires_at TEXT NOT NULL
    );`,
+  `CREATE TABLE groups (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     total_vnd INTEGER NOT NULL,
+     created_by INTEGER NOT NULL REFERENCES users(id),
+     created_at TEXT NOT NULL
+   );
+   CREATE TABLE members (
+     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     cap_vnd INTEGER,
+     cap_updated_at TEXT,
+     joined_at TEXT NOT NULL,
+     PRIMARY KEY (group_id, user_id)
+   );
+   CREATE TABLE invites (
+     token_hash TEXT PRIMARY KEY,
+     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+     created_by INTEGER NOT NULL REFERENCES users(id),
+     expires_at TEXT NOT NULL
+   );
+   -- Saved plans only: a draft becomes a row here at Save, never before.
+   -- cost_per_member is {"<userId>": vnd}, read by the spending-cap route.
+   CREATE TABLE plans (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+     status TEXT NOT NULL CHECK (status IN ('saved', 'needs-revalidation')),
+     cost_per_member TEXT NOT NULL
+   );`,
 ];
 
 export type Db = DatabaseSync;
