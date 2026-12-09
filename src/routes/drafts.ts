@@ -200,6 +200,16 @@ export function draftsRouter(deps: DraftsDeps): Router {
     onLog: agent!.onRunLog,
   });
 
+  /** A model call that failed (key cap spent, overloaded, network down): 503, not 500. */
+  const modelFailed = (res: Response, err: unknown) => {
+    console.warn(`agent: model call failed: ${err instanceof Error ? err.message : String(err)}`);
+    sendProblem(
+      res,
+      'agent-unavailable',
+      'The planning agent could not reach the model; try again later.',
+    );
+  };
+
   const reload = (id: string) =>
     db.prepare('SELECT * FROM drafts WHERE id = ?').get(id) as unknown as DraftRow;
 
@@ -246,7 +256,15 @@ export function draftsRouter(deps: DraftsDeps): Router {
 
     running.add(id);
     try {
-      const out = await propose(request, ctx, agentDeps(id), newBudget());
+      let out;
+      try {
+        out = await propose(request, ctx, agentDeps(id), newBudget());
+      } catch (err) {
+        // No proposal to confirm: keep no draft rather than one stuck at 409 no-proposal.
+        db.prepare('DELETE FROM drafts WHERE id = ?').run(id);
+        modelFailed(res, err);
+        return;
+      }
       db.prepare(
         `UPDATE drafts SET proposal = ?, limit_reached = ?, problems = ?, budget = ?, updated_at = ?
          WHERE id = ?`,
@@ -332,18 +350,32 @@ export function draftsRouter(deps: DraftsDeps): Router {
     }
     const ctx = await contextFor(row.group_id, me);
     running.add(row.id);
+    const budget = JSON.parse(row.budget) as Budget;
     try {
-      const out = await build(
-        {
-          request: JSON.parse(row.request) as PlanRequest,
-          proposal: JSON.parse(row.proposal) as Proposal,
-          pinned: JSON.parse(row.pinned) as string[],
-          removed: JSON.parse(row.removed) as string[],
-        },
-        ctx,
-        agentDeps(row.id),
-        JSON.parse(row.budget) as Budget,
-      );
+      let out;
+      try {
+        out = await build(
+          {
+            request: JSON.parse(row.request) as PlanRequest,
+            proposal: JSON.parse(row.proposal) as Proposal,
+            pinned: JSON.parse(row.pinned) as string[],
+            removed: JSON.parse(row.removed) as string[],
+          },
+          ctx,
+          agentDeps(row.id),
+          budget,
+        );
+      } catch (err) {
+        // The draft stays confirmed, so the owner can build again; the tool calls
+        // already spent (the loop counts them in `budget`) stay spent.
+        db.prepare('UPDATE drafts SET budget = ?, updated_at = ? WHERE id = ?').run(
+          JSON.stringify(budget),
+          now().toISOString(),
+          row.id,
+        );
+        modelFailed(res, err);
+        return;
+      }
       db.prepare(
         `UPDATE drafts SET status = ?, schedule = ?, limit_reached = ?, problems = ?, budget = ?,
          updated_at = ? WHERE id = ?`,
