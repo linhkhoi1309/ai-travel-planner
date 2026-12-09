@@ -321,26 +321,33 @@ Content-Type: application/problem+json
 
 ### Changelog
 
-| Date       | Version | Change                                                                                                                                                          |
-| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-18 | 1       | First version.                                                                                                                                                  |
-| 2026-11-18 | 1       | Section 2: say that a `charset` parameter may follow `application/problem+json`. Clarification, no behaviour change.                                            |
-| 2026-11-23 | 1       | 4.1 Idempotency: a repeat matches the response of the PUT that stored the cap, not the first one for that value (review of PR #7, item 1).                      |
-| 2026-11-23 | 1       | 4.1 Idempotency: the plan check runs on every PUT, a repeat included; on a repeat only the cap and `updatedAt` stay fixed (review of PR #7, item 9).            |
-| 2026-11-23 | 1       | Section 1: a path id in any other form (`01`, `+1`, `1.0`) is `404 group-not-found` or `404 member-not-found`, never `400` (review of PR #7, item 2).           |
-| 2026-11-23 | 1       | Appendix A: token edge cases. Scheme case-insensitive, one or more spaces, token written like a path id (review of PR #7, item 3).                              |
-| 2026-11-23 | 1       | Appendix A: add the sequence 500000 → 800000 → 4000000, showing that a raised cap lists only the plans it does not fit (review of PR #7, item 4).               |
-| 2026-11-23 | 1       | Section 2 and 4.1: new problem `405 method-not-allowed` with `Allow: PUT`, for any method other than PUT, before the auth check (review of PR #7, item 5).      |
-| 2026-11-23 | 1       | 4.1: `Content-Type` media type compared case-insensitively; a `charset` other than `utf-8` is `415` (review of PR #7, item 6).                                  |
-| 2026-11-23 | 1       | 4.1 and section 2: new step 6, a body over 10240 bytes is `413 payload-too-large`; later steps renumbered 7–10 (review of PR #7, item 10).                      |
-| 2026-11-23 | 1       | Section 2: which problem fields are fixed and which are free text that tests must not compare. Clarification, no behaviour change (review of PR #7, item 7).    |
-| 2026-11-23 | 1       | Section 2: `WWW-Authenticate` on a `401` is exactly `Bearer` in v1; clients read only the scheme. Clarification, no behaviour change (review of PR #7, item 8). |
+| Date       | Version | Change                                                                                                                                                                                |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-18 | 1       | First version.                                                                                                                                                                        |
+| 2026-11-18 | 1       | Section 2: say that a `charset` parameter may follow `application/problem+json`. Clarification, no behaviour change.                                                                  |
+| 2026-11-23 | 1       | 4.1 Idempotency: a repeat matches the response of the PUT that stored the cap, not the first one for that value (review of PR #7, item 1).                                            |
+| 2026-11-23 | 1       | 4.1 Idempotency: the plan check runs on every PUT, a repeat included; on a repeat only the cap and `updatedAt` stay fixed (review of PR #7, item 9).                                  |
+| 2026-11-23 | 1       | Section 1: a path id in any other form (`01`, `+1`, `1.0`) is `404 group-not-found` or `404 member-not-found`, never `400` (review of PR #7, item 2).                                 |
+| 2026-11-23 | 1       | Appendix A: token edge cases. Scheme case-insensitive, one or more spaces, token written like a path id (review of PR #7, item 3).                                                    |
+| 2026-11-23 | 1       | Appendix A: add the sequence 500000 → 800000 → 4000000, showing that a raised cap lists only the plans it does not fit (review of PR #7, item 4).                                     |
+| 2026-11-23 | 1       | Section 2 and 4.1: new problem `405 method-not-allowed` with `Allow: PUT`, for any method other than PUT, before the auth check (review of PR #7, item 5).                            |
+| 2026-11-23 | 1       | 4.1: `Content-Type` media type compared case-insensitively; a `charset` other than `utf-8` is `415` (review of PR #7, item 6).                                                        |
+| 2026-11-23 | 1       | 4.1 and section 2: new step 6, a body over 10240 bytes is `413 payload-too-large`; later steps renumbered 7–10 (review of PR #7, item 10).                                            |
+| 2026-11-23 | 1       | Section 2: which problem fields are fixed and which are free text that tests must not compare. Clarification, no behaviour change (review of PR #7, item 7).                          |
+| 2026-11-23 | 1       | Section 2: `WWW-Authenticate` on a `401` is exactly `Bearer` in v1; clients read only the scheme. Clarification, no behaviour change (review of PR #7, item 8).                       |
+| 2026-12-08 | 1       | Appendix A: in PA#3 the deployment uses real sessions; the stub token and seed exist only in the test app built by `createApp()` with no database (task 2.1). Sections 1–4 unchanged. |
 
 ## Appendix A: the PA#2 stub (not part of the API)
 
 PA#2 has no sign-in and no database. This appendix fixes the stub and the seed so
 that tests can be written from this file alone. It will be replaced in PA#3; the
 sections above will not change because of that.
+
+**PA#3.** The deployed API authenticates with a real session: the token from
+`POST /v1/auth/login` (or its cookie), never a user id. The stub token and the
+seed below still exist only in the app that `createApp()` builds with no
+database passed in, which is what the tests use; a database passed in (the
+deployment) has neither.
 
 - **Token.** The bearer token is the user's id in decimal, e.g.
   `Authorization: Bearer 1`. A token that is not one of the user ids below is
@@ -362,6 +369,7 @@ sections above will not change because of that.
 
 - **Store.** In memory. `createApp()` (exported from `src/app.ts`) returns an app
   with its own store, freshly seeded, so each test can start from the seed below.
+  Since PA#3 the store is a fresh in-memory SQLite database with the same seed.
 
 | User | Member of |
 | ---- | --------- |

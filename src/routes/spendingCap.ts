@@ -1,7 +1,8 @@
 import express, { Router, type RequestHandler } from 'express';
-import { authenticate, parsePositiveId } from '../auth.js';
+import { parsePositiveId, type CallerResolver } from '../auth/caller.js';
+import { transaction, type Db } from '../db.js';
+import type { GroupsRepo } from '../groups/repo.js';
 import { sendProblem, type FieldError } from '../problem.js';
-import type { Store } from '../store.js';
 
 // PUT /v1/groups/{groupId}/members/{userId}/spending-cap
 // Spec: docs/contract/spending-cap.md section 4.1. The checks run in the
@@ -83,12 +84,19 @@ function validateBody(body: unknown): FieldError[] {
   return [];
 }
 
-export function spendingCapRouter(store: Store, now: () => Date): Router {
+export interface SpendingCapDeps {
+  db: Db;
+  groups: GroupsRepo;
+  caller: CallerResolver;
+  now: () => Date;
+}
+
+export function spendingCapRouter({ db, groups, caller, now }: SpendingCapDeps): Router {
   const router = Router();
 
   router.put<typeof PATH>(PATH, readBody, (req, res, next) => {
     // 1. authenticated
-    const callerId = authenticate(req, store);
+    const callerId = caller(req);
     if (callerId === null) {
       res.set('WWW-Authenticate', 'Bearer');
       sendProblem(res, 'unauthenticated', 'Send Authorization: Bearer <token>.');
@@ -97,15 +105,16 @@ export function spendingCapRouter(store: Store, now: () => Date): Router {
 
     // 2. group exists and the caller is a member (same answer for both)
     const groupId = parsePositiveId(req.params.groupId);
-    const group = groupId === null ? undefined : store.groups.get(groupId);
-    if (group === undefined || !group.members.has(callerId)) {
+    const group = groupId === null ? undefined : groups.visibleTo(groupId, callerId);
+    if (group === undefined) {
       sendProblem(res, 'group-not-found', 'No group with this id is visible to you.');
       return;
     }
 
     // 3. the target member exists in this group
     const userId = parsePositiveId(req.params.userId);
-    const member = userId === null ? undefined : group.members.get(userId);
+    const member =
+      userId === null ? undefined : groups.members(group.id).find((m) => m.userId === userId);
     if (member === undefined) {
       sendProblem(res, 'member-not-found', 'This group has no member with this id.');
       return;
@@ -163,31 +172,37 @@ export function spendingCapRouter(store: Store, now: () => Date): Router {
       return;
     }
 
-    // 10. store; updatedAt moves only when the value changes (idempotent PUT)
-    if (member.capVnd !== capVnd) {
-      member.capVnd = capVnd;
-      member.updatedAt = now().toISOString();
-    }
-
+    // 10. store; updatedAt moves only when the value changes (idempotent PUT).
     // Flag every saved plan of this group that the cap no longer fits.
     // Plans are never deleted or edited, and raising a cap never unflags one.
-    const affectedPlans: { planId: number; status: string }[] = [];
-    const plans = [...store.plans.values()]
-      .filter((plan) => plan.groupId === group.id)
-      .sort((a, b) => a.id - b.id);
-    for (const plan of plans) {
-      const cost = plan.costPerMemberVnd.get(member.userId) ?? 0;
-      if (cost > capVnd) {
-        plan.status = 'needs-revalidation';
-        affectedPlans.push({ planId: plan.id, status: plan.status });
+    const { updatedAt, affectedPlans } = transaction(db, () => {
+      let updatedAt = member.capUpdatedAt;
+      if (member.capVnd !== capVnd) {
+        updatedAt = now().toISOString();
+        db.prepare(
+          'UPDATE members SET cap_vnd = ?, cap_updated_at = ? WHERE group_id = ? AND user_id = ?',
+        ).run(capVnd, updatedAt, group.id, member.userId);
       }
-    }
+      const affectedPlans: { planId: number; status: string }[] = [];
+      const plans = db
+        .prepare('SELECT id, cost_per_member FROM plans WHERE group_id = ? ORDER BY id')
+        .all(group.id) as { id: number; cost_per_member: string }[];
+      for (const plan of plans) {
+        const costs = JSON.parse(plan.cost_per_member) as Record<string, number>;
+        const cost = costs[String(member.userId)] ?? 0;
+        if (cost > capVnd) {
+          db.prepare("UPDATE plans SET status = 'needs-revalidation' WHERE id = ?").run(plan.id);
+          affectedPlans.push({ planId: plan.id, status: 'needs-revalidation' });
+        }
+      }
+      return { updatedAt, affectedPlans };
+    });
 
     res.status(200).json({
       groupId: group.id,
       userId: member.userId,
       capVnd,
-      updatedAt: member.updatedAt,
+      updatedAt,
       affectedPlans,
     });
   });

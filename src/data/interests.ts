@@ -1,0 +1,20 @@
+// The interests a place can have (data/README.md, places.json "interests").
+export const INTERESTS = [
+  'history',
+  'culture',
+  'art',
+  'architecture',
+  'religion',
+  'nature',
+  'photography',
+  'food',
+  'street_food',
+  'cafe',
+  'nightlife',
+  'shopping',
+  'entertainment',
+  'local_life',
+  'family',
+  'music',
+  'view',
+] as const;

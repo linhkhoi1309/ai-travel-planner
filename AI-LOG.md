@@ -200,10 +200,10 @@ Kept: 25 tests committed first (a04d482, red), then the code. The limits are con
 Changed: every test passed on the first run, which by itself proves nothing, so each limit was broken on purpose (13 calls allowed, 3 repairs allowed, no abort, no time check after a model call, removed places kept, time not shared between phases) and each break failed at least one test; the file was then restored. `tsc` refused the test file because the `PROPOSAL` fixture's `slot` was inferred as `string`; it was fixed in its own test-only commit (06b06f3) by typing the fixture as `Proposal`, with no assertion changed.
 Rejected: enforcing 90 seconds only by checking the clock between calls. A model call that hangs would run past the limit, so each call is aborted at the deadline, and a test with a model that never answers checks it.
 
-## 2026-12-08 — review and merge of PRs #19–#25 (Bao)
+## 2026-12-08 — review and merge of PRs #19–#25, #28 and #30–#33 (Bao)
 
 Tool: Claude Code (Claude Opus 5.5).
-Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools), then the agent loop (#25), and merge them.
+Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools), then the agent loop (#25), the Anthropic client (#28), and the cost, Haiku 5.5, live forecast and PA3.md stack (#30–#33), and merge them.
 Kept: one review per PR, after the four checks ran bare on the top of the stack (227 tests) and the sha256 of each file in `data/` matched the README table. Each PR was brought up to date with `main` by a merge (`gh pr update-branch`), never a rebase, and merged with a merge commit, so the tests-first commits stay in the history (criterion 6).
 Changed: merging #20 with `--delete-branch` deleted the base branch of #21, and GitHub closed #21 instead of retargeting it. The branch was recreated at the same commit, #21 reopened and pointed at `main`, and the rest of the stack was merged with each base retargeted by hand before its base branch was touched. Review note left on #21: the schedule's `HH:MM` stops at 23:59, so a stop that runs past midnight has to start on the next date.
 Rejected: `gh pr merge --admin` to skip the "branch is behind" block on #20. The block is branch protection working; the branch was updated and CI re-ran instead.
@@ -256,6 +256,22 @@ Kept: a draft in which everything that does not exist yet (URL, accounts, agent 
 Changed: the assistant's first draft stated two behaviours of Bao's unbuilt routes as facts, "a refused schedule is 422" at Save and "planning stops" without a forecast. Both were rewritten as what our code does now plus a `TO FILL` for task 2.5. Each count and test name quoted (150 places, 602 items, the describe names) was checked against the repository.
 Rejected: filling the accounts and URL with placeholders that look real. A plausible fake URL could survive to the submission unnoticed; `TO FILL` is searchable, and the file says it must find nothing at submission.
 
+## 2026-12-08 — auth and the database (Bao, task 1.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: SQLite through `node:sqlite`, register/login/logout with email + password, a cookie session that also works as a Bearer token, and the profile (interests, visited places), tests first.
+Kept: 13 tests committed first (bcd2c38, red), then the code, with no test changed. Passwords are scrypt hashes; the session token is 256 random bits and the database keeps only its HMAC under `SESSION_SECRET`, so a copy of the `sessions` table signs nobody in. The cookie is httpOnly, SameSite=Lax, and Secure in production. A wrong password and an unknown email get the same 401 and the same work (a dummy hash), so login does not tell which emails exist. The server refuses to start in production without a 32+ character `SESSION_SECRET`.
+Changed: `express.json()` errors (bad JSON, too large) fell through to the 500 handler; they now answer 400 `invalid-json` and 413 `payload-too-large`. `engines` moved to `>=22.13`, because `node:sqlite` needs a flag before Node 22.13 and Railway must not pick an older 22.x.
+Rejected: accepting the PA#2 stub token (`Bearer <userId>`) on the new routes. In production it would let anyone act as user N by sending `Bearer N`; a test checks that a bare user id gets 401. Also rejected: `cookie-parser` and a signed cookie. A random token checked against the database needs no signature, and it is one dependency less.
+
+## 2026-12-08 — groups, invites and caps on the database (Bao, task 2.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: groups with a total, invite by link, accept, the group view, and the spending-cap route moved onto the database without breaking the 106 contract tests, tests first.
+Kept: 15 tests committed first (7114143, red), then the code, with no test changed; the 106 contract tests in `tests/spendingCap.contract.test.ts` pass untouched on SQLite. An outsider gets the same `404 group-not-found` as for an unknown group, including when creating an invite, and another member's cap is `403 not-your-cap` even for the group's creator (PA3.md must name this status). Invite tokens are random, stored hashed and expire after 7 days; accepting twice keeps one membership. The group view shows names and caps but never emails.
+Changed: the stub token of contract Appendix A could not simply stay. On the deployment, `Bearer 2` would let anyone act as user 2. `createApp()` now seeds Appendix A and turns the stub on only when no database is passed in (the tests); `server.ts` passes the real database, so production has neither, and a test checks the stub gets 401 there. The contract says this in Appendix A, in its own commit with a changelog line (1fe280e); sections 1–4 did not change. The global `express.json()` is gone: every router mounts it on its own routes, so nothing parses a body in front of the spending-cap route by accident.
+Rejected: keeping the PA#2 in-memory `Store` for the spending-cap route beside the database until PA#4. Two stores would let a cap set through one route disagree with the group view and the agent's `PlanContext`, which read the database.
+
 ## 2026-12-08 — the agent command (Khoi, task 3.1)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -263,3 +279,11 @@ Asked for: `npm run agent -- --data --requests --out`, before `travel-eval/` is 
 Kept: 11 tests first (32514cb, red), with a fake model, a manual clock, a temporary data folder and `fetch` stubbed to fail, then the code. The command plans each request line with the same `propose`/`build` loop and limits as the web, accepting every candidate at confirmation 1. It appends to `tool-log.jsonl` as each tool call happens, and a plan's `toolCalls` is that request's line count, checked against the loop's counter before the plan line is written; `seconds` is the loop's own time. The weather comes from `<data>/weather.json` or `--weather`; with no file it stops before any model call rather than plan as if it were dry. Request lines are zod-checked first (no names or ids allowed), and an impossible date such as 2026-02-31 is refused. A failed model call is written on its plan line and the next request still runs. Every format is in `src/eval/format.ts`, so adapting to `travel-eval/` is a one-file change.
 Changed: the first test had the fake model send `compute_cost` whole schedule stops, which the tool's strict input refuses, so a correct command could not pass it. The fake model's input was fixed in a test-only commit (c3eb3a7) with no assertion changed, and that commit also repaired two accented characters a PowerShell edit had garbled. The command first imported a run-log helper that exists only on Bao's open #34 branch; it writes its own run log instead, so this PR does not depend on #34.
 Rejected: putting our weather file into `data/`, which holds the published files byte for byte; our own runs pass `--weather`. Also rejected: guessing `travel-eval/`'s field names. The formats are our reading of the brief, PA3.md says so, and they will be checked when the files arrive.
+
+## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made `GET /v1/me` (and, through `callerResolver` in #29, the spending-cap route) answer 500, test first.
+Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
+Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
+Rejected: nothing.
