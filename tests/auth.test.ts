@@ -149,6 +149,14 @@ describe('GET /v1/me', () => {
     expect(res.type).toBe('application/problem+json');
   });
 
+  it('answers 401, not 500, to a cookie that is not valid percent-encoding', async () => {
+    const { app } = setup();
+    const res = await request(app).get('/v1/me').set('Cookie', 'atp_session=%E0%A4%A');
+    expect(res.status).toBe(401);
+    expect(res.type).toBe('application/problem+json');
+    expect(res.body.type).toMatch(/unauthenticated$/);
+  });
+
   it('does not accept the PA#2 stub token (a bare user id) on the new routes', async () => {
     const { app } = setup();
     const reg = await register(app);
