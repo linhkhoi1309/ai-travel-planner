@@ -271,3 +271,11 @@ Asked for: groups with a total, invite by link, accept, the group view, and the 
 Kept: 15 tests committed first (7114143, red), then the code, with no test changed; the 106 contract tests in `tests/spendingCap.contract.test.ts` pass untouched on SQLite. An outsider gets the same `404 group-not-found` as for an unknown group, including when creating an invite, and another member's cap is `403 not-your-cap` even for the group's creator (PA3.md must name this status). Invite tokens are random, stored hashed and expire after 7 days; accepting twice keeps one membership. The group view shows names and caps but never emails.
 Changed: the stub token of contract Appendix A could not simply stay. On the deployment, `Bearer 2` would let anyone act as user 2. `createApp()` now seeds Appendix A and turns the stub on only when no database is passed in (the tests); `server.ts` passes the real database, so production has neither, and a test checks the stub gets 401 there. The contract says this in Appendix A, in its own commit with a changelog line (1fe280e); sections 1–4 did not change. The global `express.json()` is gone: every router mounts it on its own routes, so nothing parses a body in front of the spending-cap route by accident.
 Rejected: keeping the PA#2 in-memory `Store` for the spending-cap route beside the database until PA#4. Two stores would let a cap set through one route disagree with the group view and the agent's `PlanContext`, which read the database.
+
+## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made `GET /v1/me` (and, through `callerResolver` in #29, the spending-cap route) answer 500, test first.
+Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
+Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
+Rejected: nothing.
