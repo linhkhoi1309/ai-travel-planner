@@ -295,3 +295,19 @@ Asked for: what the Railway service needs (build, start, health check, variables
 Kept: `railway.json` (build the screens, `npm start`, `/health`), `docs/DEPLOY.md` with the variables (SQLite on a volume at `/data`) and the curl checks, and `seedDemo()` (test 96ae740 first): four members of one group with different low caps, created once at boot when `DEMO_PASSWORD` is set, so a restart keeps what testers changed. `PA3.md` now describes the confirmations, Save and the 422/404/503 answers as built, with links to the code and the tests.
 Changed: the password of the test accounts is a Railway variable, not a constant in `src/`: it has to appear in `PA3.md` anyway, but a password literal in code is what gitleaks and reviewers look for, and the deployment can change it without a commit.
 Rejected: creating the Railway project, paying for it or setting its variables from here. That is the user's account and money; the steps are in `docs/DEPLOY.md`.
+
+## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made `GET /v1/me` (and, through `callerResolver` in #29, the spending-cap route) answer 500, test first.
+Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
+Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
+Rejected: nothing.
+
+## 2026-12-09 — a failed model call answered 500 (Bao, review on #34)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: a model error (the $5 key cap spent, an overloaded API, a network error) made propose and build answer 500, and propose left a `proposed` draft with no proposal that confirm then refused with 409 `no-proposal`. Test first.
+Kept: two failing tests committed first (e48a1f8, 500 instead of 503), then the code, with no test changed. Propose and build catch an error from the agent and answer 503 `agent-unavailable`. Propose deletes the draft it had just inserted; build leaves the draft `confirmed`, so a second Build works once the model is back. The server logs the error message only.
+Changed: build also stores the budget the loop had counted before the error, so a retry does not get back the tool calls already spent (both phases share 12). The time of the failed call is not counted, because the loop adds time only when it stops normally.
+Rejected: marking the propose draft `failed` instead of deleting it. That would need a new status that every route and the web screens would have to handle, for a draft with nothing in it.
