@@ -216,6 +216,51 @@ describe('phase A: POST /v1/groups/:id/agent/propose', () => {
   });
 });
 
+describe('a failed model call (key cap spent, API overloaded, network down)', () => {
+  const failing = () =>
+    new FakeModelClient(() => () => {
+      throw new Error('429 rate_limit_error: credit balance too low');
+    });
+
+  it('propose answers 503 agent-unavailable and leaves no draft behind', async () => {
+    const s = await setup(failing());
+    const res = await propose(s);
+    expect(res.status).toBe(503);
+    expect(res.type).toBe('application/problem+json');
+    expect(res.body.type).toMatch(/agent-unavailable$/);
+
+    const list = await request(s.app)
+      .get(`/v1/groups/${s.groupId}/drafts`)
+      .set('Authorization', s.alice.auth);
+    expect(list.status).toBe(200);
+    expect(list.body.drafts).toEqual([]);
+  });
+
+  it('build answers 503 agent-unavailable; the draft stays confirmed and a retry builds it', async () => {
+    let failB = true;
+    const model = new FakeModelClient(() => (req: ModelRequest): ModelTurn => {
+      if (isPhaseA(req)) return final(PROPOSAL);
+      if (failB) throw new Error('529 overloaded_error');
+      return final(VALID);
+    });
+    const s = await setup(model);
+    const id = (await propose(s)).body.id as string;
+    expect((await confirm(s, id)).status).toBe(200);
+
+    const res = await build(s, id);
+    expect(res.status).toBe(503);
+    expect(res.body.type).toMatch(/agent-unavailable$/);
+    const after = await request(s.app).get(`/v1/drafts/${id}`).set('Authorization', s.alice.auth);
+    expect(after.status).toBe(200);
+    expect(after.body.status).toBe('confirmed');
+
+    failB = false;
+    const retry = await build(s, id);
+    expect(retry.status).toBe(200);
+    expect(retry.body.status).toBe('built');
+  });
+});
+
 describe('before Save, the other members see nothing, also through direct requests', () => {
   it('every draft route answers 404 to another member, exactly as for an unknown draft', async () => {
     const s = await setup();
