@@ -58,7 +58,9 @@ export function tokenFrom(req: Request): string | null {
     for (const part of cookies.split(';')) {
       const eq = part.indexOf('=');
       if (eq !== -1 && part.slice(0, eq).trim() === SESSION_COOKIE) {
-        return decodeURIComponent(part.slice(eq + 1).trim());
+        // Taken as is: our tokens are hex, and decoding a stray `%` threw a
+        // URIError that became a 500 instead of a 401.
+        return part.slice(eq + 1).trim();
       }
     }
   }

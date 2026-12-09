@@ -287,3 +287,19 @@ Asked for: the screens of the plan (sign in, search, place detail, groups and in
 Kept: one origin for the screens and the API, so the session stays an httpOnly cookie and the browser never holds a token or a key; the built bundle was searched for `sk-ant`, `ANTHROPIC` and `api.anthropic` and has none. The wizard shows the red banner when `limitReached` is set, the spending per person from `compute_cost` (never a figure from the model), and the validator's violations after a 422. The cap form only ever sends the signed-in member's own id; the API refuses any other. Tests first for the server side (f35eb1e): built files and `index.html` for app paths, an unknown `/v1` path stays a 404 problem, `nosniff` and `DENY` framing.
 Changed: the `index.html` fallback is mounted after a `/v1` catch-all, so a typo in an API path never answers 200 with the page. `tsc` did not know `import './style.css'` until `web/src/vite-env.d.ts` referenced `vite/client`.
 Rejected: any `VITE_` variable for the model, and calling the model from the browser. Not done yet: a click-through in a browser. Two Chrome browsers were connected and picking one needed the user, so the screens were checked by serving the build and requesting each app path and the bundle; the click-through is in the deployment checklist (task 3.4).
+
+## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made `GET /v1/me` (and, through `callerResolver` in #29, the spending-cap route) answer 500, test first.
+Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
+Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
+Rejected: nothing.
+
+## 2026-12-09 — a failed model call answered 500 (Bao, review on #34)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: a model error (the $5 key cap spent, an overloaded API, a network error) made propose and build answer 500, and propose left a `proposed` draft with no proposal that confirm then refused with 409 `no-proposal`. Test first.
+Kept: two failing tests committed first (e48a1f8, 500 instead of 503), then the code, with no test changed. Propose and build catch an error from the agent and answer 503 `agent-unavailable`. Propose deletes the draft it had just inserted; build leaves the draft `confirmed`, so a second Build works once the model is back. The server logs the error message only.
+Changed: build also stores the budget the loop had counted before the error, so a retry does not get back the tool calls already spent (both phases share 12). The time of the failed call is not counted, because the loop adds time only when it stops normally.
+Rejected: marking the propose draft `failed` instead of deleting it. That would need a new status that every route and the web screens would have to handle, for a draft with nothing in it.
