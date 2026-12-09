@@ -17,6 +17,8 @@ export const PROBLEMS = {
   'cap-exceeds-group-total': { status: 422, title: 'Cap exceeds group total' },
   'method-not-allowed': { status: 405, title: 'Method not allowed' },
   'place-not-found': { status: 404, title: 'Place not found' },
+  'email-taken': { status: 409, title: 'Email already registered' },
+  'invalid-credentials': { status: 401, title: 'Invalid credentials' },
   internal: { status: 500, title: 'Internal error' },
 } as const;
 

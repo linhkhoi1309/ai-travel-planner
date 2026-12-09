@@ -200,10 +200,10 @@ Kept: 25 tests committed first (a04d482, red), then the code. The limits are con
 Changed: every test passed on the first run, which by itself proves nothing, so each limit was broken on purpose (13 calls allowed, 3 repairs allowed, no abort, no time check after a model call, removed places kept, time not shared between phases) and each break failed at least one test; the file was then restored. `tsc` refused the test file because the `PROPOSAL` fixture's `slot` was inferred as `string`; it was fixed in its own test-only commit (06b06f3) by typing the fixture as `Proposal`, with no assertion changed.
 Rejected: enforcing 90 seconds only by checking the clock between calls. A model call that hangs would run past the limit, so each call is aborted at the deadline, and a test with a model that never answers checks it.
 
-## 2026-12-08 — review and merge of PRs #19–#25 (Bao)
+## 2026-12-08 — review and merge of PRs #19–#25, #28 and #30–#33 (Bao)
 
 Tool: Claude Code (Claude Opus 5.5).
-Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools), then the agent loop (#25), and merge them.
+Asked for: review Khoi's PA#3 stack (plan, setup, interface, `compute_cost`, validator, tools), then the agent loop (#25), the Anthropic client (#28), and the cost, Haiku 5.5, live forecast and PA3.md stack (#30–#33), and merge them.
 Kept: one review per PR, after the four checks ran bare on the top of the stack (227 tests) and the sha256 of each file in `data/` matched the README table. Each PR was brought up to date with `main` by a merge (`gh pr update-branch`), never a rebase, and merged with a merge commit, so the tests-first commits stay in the history (criterion 6).
 Changed: merging #20 with `--delete-branch` deleted the base branch of #21, and GitHub closed #21 instead of retargeting it. The branch was recreated at the same commit, #21 reopened and pointed at `main`, and the rest of the stack was merged with each base retargeted by hand before its base branch was touched. Review note left on #21: the schedule's `HH:MM` stops at 23:59, so a stop that runs past midnight has to start on the next date.
 Rejected: `gh pr merge --admin` to skip the "branch is behind" block on #20. The block is branch protection working; the branch was updated and CI re-ran instead.
@@ -255,3 +255,19 @@ Asked for: `PA3.md` at the root, with what the rubric lists under "How to submit
 Kept: a draft in which everything that does not exist yet (URL, accounts, agent command, committed run, recording, Save routes) is a visible `⏳ TO FILL` naming the task and owner, not a guess. The rest points at evidence: the limits table names the code and the tests, the 90 seconds are explained as one budget for both phases that excludes the user's time at confirmation 1, the 403 `not-your-cap` status is named, and the tests-first commits are listed by hash.
 Changed: the assistant's first draft stated two behaviours of Bao's unbuilt routes as facts, "a refused schedule is 422" at Save and "planning stops" without a forecast. Both were rewritten as what our code does now plus a `TO FILL` for task 2.5. Each count and test name quoted (150 places, 602 items, the describe names) was checked against the repository.
 Rejected: filling the accounts and URL with placeholders that look real. A plausible fake URL could survive to the submission unnoticed; `TO FILL` is searchable, and the file says it must find nothing at submission.
+
+## 2026-12-08 — auth and the database (Bao, task 1.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: SQLite through `node:sqlite`, register/login/logout with email + password, a cookie session that also works as a Bearer token, and the profile (interests, visited places), tests first.
+Kept: 13 tests committed first (bcd2c38, red), then the code, with no test changed. Passwords are scrypt hashes; the session token is 256 random bits and the database keeps only its HMAC under `SESSION_SECRET`, so a copy of the `sessions` table signs nobody in. The cookie is httpOnly, SameSite=Lax, and Secure in production. A wrong password and an unknown email get the same 401 and the same work (a dummy hash), so login does not tell which emails exist. The server refuses to start in production without a 32+ character `SESSION_SECRET`.
+Changed: `express.json()` errors (bad JSON, too large) fell through to the 500 handler; they now answer 400 `invalid-json` and 413 `payload-too-large`. `engines` moved to `>=22.13`, because `node:sqlite` needs a flag before Node 22.13 and Railway must not pick an older 22.x.
+Rejected: accepting the PA#2 stub token (`Bearer <userId>`) on the new routes. In production it would let anyone act as user N by sending `Bearer N`; a test checks that a bare user id gets 401. Also rejected: `cookie-parser` and a signed cookie. A random token checked against the database needs no signature, and it is one dependency less.
+
+## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made `GET /v1/me` (and, through `callerResolver` in #29, the spending-cap route) answer 500, test first.
+Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
+Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
+Rejected: nothing.
