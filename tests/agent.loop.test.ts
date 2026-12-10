@@ -46,12 +46,13 @@ const PROPOSAL: Proposal = {
   ],
 };
 
-type StopIn = { place_id: string; start: string; end: string; item_ids: string[] };
-const at = (place_id: string, start: string, end: string, item_ids: string[]): StopIn => ({
-  place_id,
+// A stop as the model answers it: the plan format of travel-eval/README.md.
+type StopIn = { place: string; start: string; end: string; items: { item: string }[] };
+const at = (place: string, start: string, end: string, item_ids: string[]): StopIn => ({
+  place,
   start,
   end,
-  item_ids,
+  items: item_ids.map((item) => ({ item })),
 });
 const schedule = (...stops: StopIn[]) => ({ stops: stops.map((s) => ({ date: SAT, ...s })) });
 
@@ -92,7 +93,10 @@ describe('the limits are constants in code', () => {
 
 describe('phase A: propose', () => {
   it('runs the tools the model asks for and returns the zod-checked proposal', async () => {
-    const { model, deps, ctx } = setup([toolCall('get_profile'), final(PROPOSAL)]);
+    const { model, deps, ctx } = setup([
+      toolCall('get_profile', { member: 'all' }),
+      final(PROPOSAL),
+    ]);
 
     const out = await propose(REQUEST, ctx, deps, newBudget());
 
@@ -167,7 +171,7 @@ describe('phase A: propose', () => {
 
 describe('the 12 tool calls limit', () => {
   it('stops after the 12th call, without running a 13th', async () => {
-    const { model, log, deps, ctx } = setup(() => toolCall('get_menu', { place_id: 'f02' }));
+    const { model, log, deps, ctx } = setup(() => toolCall('get_menu', { place: 'f02' }));
 
     const out = await propose(REQUEST, ctx, deps, newBudget());
 
@@ -179,7 +183,7 @@ describe('the 12 tool calls limit', () => {
 
   it('runs only 12 of 13 calls asked for in one turn', async () => {
     const thirteen = toolCalls(
-      Array.from({ length: 13 }, () => ({ name: 'get_menu', input: { place_id: 'f01' } })),
+      Array.from({ length: 13 }, () => ({ name: 'get_menu', input: { place: 'f01' } })),
     );
     const { log, deps, ctx } = setup([thirteen]);
 
@@ -191,7 +195,7 @@ describe('the 12 tool calls limit', () => {
 
   it('counts a call that fails, and sends the error back to the model', async () => {
     const { model, deps, ctx } = setup((n) =>
-      n === 0 ? toolCall('get_menu', { place_id: 'f01', userId: ALICE.userId }) : toolCall('nope'),
+      n === 0 ? toolCall('get_menu', { place: 'f01', userId: ALICE.userId }) : toolCall('nope'),
     );
 
     const out = await propose(REQUEST, ctx, deps, newBudget());
@@ -206,14 +210,14 @@ describe('the 12 tool calls limit', () => {
 
   it('is one budget across phase A and phase B', async () => {
     const a = setup([
-      ...Array.from({ length: 10 }, () => toolCall('get_menu', { place_id: 'f01' })),
+      ...Array.from({ length: 10 }, () => toolCall('get_menu', { place: 'f01' })),
       final(PROPOSAL),
     ]);
     const budget = newBudget();
     await propose(REQUEST, a.ctx, a.deps, budget);
     expect(budget.toolCalls).toBe(10);
 
-    const b = setup(() => toolCall('get_menu', { place_id: 'f02' }));
+    const b = setup(() => toolCall('get_menu', { place: 'f02' }));
     const out = await build(buildInput(), b.ctx, b.deps, budget);
 
     expect(out.limitReached).toBe('tool_calls');
@@ -225,7 +229,7 @@ describe('the 12 tool calls limit', () => {
 describe('the 90 seconds limit', () => {
   it('stops when the time is used up, without calling the model again', async () => {
     const clock = new FakeClock();
-    const turn: ModelTurn = toolCall('get_profile');
+    const turn: ModelTurn = toolCall('get_profile', { member: 'all' });
     const { model, deps, ctx } = setup(() => slow(clock, 31_000, turn), clock);
 
     const out = await propose(REQUEST, ctx, deps, newBudget());
@@ -317,7 +321,7 @@ describe('phase B: build', () => {
   });
 
   it('counts a schema failure as a repair round', async () => {
-    const { model, deps, ctx } = setup(() => final({ stops: [{ place_id: 'f01' }] }));
+    const { model, deps, ctx } = setup(() => final({ stops: [{ place: 'f01' }] }));
 
     const out = await build(buildInput(), ctx, deps, newBudget());
 
@@ -337,10 +341,14 @@ describe('phase B: build', () => {
 
 describe('what the model is sent', () => {
   it('never contains a name, an email or a user id, in either phase', async () => {
-    const a = setup([toolCall('get_profile'), final(PROPOSAL)]);
+    const a = setup([toolCall('get_profile', { member: 'all' }), final(PROPOSAL)]);
     const budget = newBudget();
     await propose(REQUEST, a.ctx, a.deps, budget);
-    const b = setup([toolCall('get_profile'), final(schedule(MUSEUM)), final(VALID)]);
+    const b = setup([
+      toolCall('get_profile', { member: 'all' }),
+      final(schedule(MUSEUM)),
+      final(VALID),
+    ]);
     await build(buildInput(['f02']), b.ctx, b.deps, budget);
 
     const sent = JSON.stringify([a.model.requests, b.model.requests]);
@@ -357,7 +365,10 @@ describe('what the model is sent', () => {
   });
 
   it('includes the seven tools on every call', async () => {
-    const { model, deps, ctx } = setup([toolCall('get_profile'), final(PROPOSAL)]);
+    const { model, deps, ctx } = setup([
+      toolCall('get_profile', { member: 'all' }),
+      final(PROPOSAL),
+    ]);
 
     await propose(REQUEST, ctx, deps, newBudget());
 
@@ -368,8 +379,8 @@ describe('what the model is sent', () => {
 describe('the run log', () => {
   it('has one record per tool call, from the same counter as toolCalls', async () => {
     const { log, deps, ctx } = setup([
-      toolCall('get_profile'),
-      toolCall('get_menu', { place_id: 'x99' }),
+      toolCall('get_profile', { member: 'all' }),
+      toolCall('get_menu', { place: 'x99' }),
       final(PROPOSAL),
     ]);
 
@@ -412,7 +423,7 @@ describe('what each phase is told at the start', () => {
 
   it('states the tool calls and seconds left in the shared budget', async () => {
     const a = setup([
-      ...Array.from({ length: 10 }, () => toolCall('get_menu', { place_id: 'f01' })),
+      ...Array.from({ length: 10 }, () => toolCall('get_menu', { place: 'f01' })),
       final(PROPOSAL),
     ]);
     const budget = newBudget();
@@ -468,7 +479,7 @@ describe('token usage per plan (task 3.3)', () => {
 
   it('adds up the tokens of every model call into the shared budget, across both phases', async () => {
     const a = setup([
-      withUsage(toolCall('get_profile'), 1_000, 50),
+      withUsage(toolCall('get_profile', { member: 'all' }), 1_000, 50),
       withUsage(final(PROPOSAL), 2_000, 400),
     ]);
     const budget = newBudget();
@@ -481,7 +492,7 @@ describe('token usage per plan (task 3.3)', () => {
 
   it('writes one model record per call to the run log, with its tokens', async () => {
     const { log, deps, ctx } = setup([
-      withUsage(toolCall('get_profile'), 1_000, 50),
+      withUsage(toolCall('get_profile', { member: 'all' }), 1_000, 50),
       withUsage(final(PROPOSAL), 2_000, 400),
     ]);
 
@@ -514,7 +525,7 @@ describe('cost per plan from the cost of each call (prices can depend on the req
       usage: { inputTokens: 10, outputTokens: 1, costUsd },
     });
     const { log, deps, ctx } = setup([
-      priced(toolCall('get_profile'), 0.001),
+      priced(toolCall('get_profile', { member: 'all' }), 0.001),
       priced(final(PROPOSAL), 0.0025),
     ]);
 
