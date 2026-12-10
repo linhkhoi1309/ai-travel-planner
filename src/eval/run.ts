@@ -1,6 +1,7 @@
 // The agent command (task 3.1): plans every line of a requests file with the
-// same loop and limits as the web, and writes plans.jsonl and tool-log.jsonl.
-// Differences from the web, both stated in README:
+// same loop and limits as the web, and writes plans.jsonl and tool-log.jsonl,
+// all in the travel-eval formats (format.ts). Differences from the web, both
+// stated in README:
 //   - the weather comes from a file in the data folder, never the live forecast;
 //   - confirmation 1 accepts every proposed candidate (nothing pinned or removed).
 // toolCalls in a plan line is the number of lines that request wrote to the
@@ -11,17 +12,22 @@ import { z } from 'zod';
 import { build, newBudget, propose, type Budget, type RunLogRecord } from '../agent/loop.js';
 import { systemClock, type Clock, type ModelClient } from '../agent/model.js';
 import type { PlanRequest } from '../agent/prompts.js';
+import type { Stop } from '../agent/schemas.js';
 import type { ToolContext } from '../agent/tools/context.js';
 import { loadData } from '../data/load.js';
 import type { PlaceData } from '../data/types.js';
 import { searchPlaces } from '../places/search.js';
 import type { WeatherSource } from '../plan/context.js';
 import {
+  FORECAST_DAYS,
+  memberIds,
   RequestLineSchema,
   WeatherFileSchema,
   type PlanLine,
+  type PlanStop,
   type RequestLine,
   type ToolLogLine,
+  type WeatherFile,
 } from './format.js';
 
 export interface CommandOptions {
@@ -72,41 +78,72 @@ export function readRequests(file: string): RequestLine[] {
 }
 
 /** The weather file; missing or malformed stops the command rather than planning as if it were dry. */
-export function readWeather(file: string): WeatherSource {
+export function readWeather(file: string): WeatherFile {
   if (!existsSync(file)) {
     throw new Error(`no weather file at ${file}; put weather.json in the data folder or pass --weather`);
   }
-  const parsed = WeatherFileSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+  let json: unknown;
+  try {
+    json = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    throw new Error(`weather file ${file}: not JSON`);
+  }
+  const parsed = WeatherFileSchema.safeParse(json);
   if (!parsed.success) {
     throw new Error(`weather file ${file}: ${z.prettifyError(parsed.error)}`);
   }
-  const { rain, holidays } = parsed.data;
+  return parsed.data;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
+
+/**
+ * The weather one request sees: the file's rain inside the 7-day window that
+ * counts asOf as day 1, and null (no forecast, so no rain rule) outside it.
+ */
+export function weatherFor(file: WeatherFile, asOf: string): WeatherSource {
+  const inWindow = (date: string) => {
+    const offset = dayNumber(date) - dayNumber(asOf);
+    return offset >= 0 && offset < FORECAST_DAYS;
+  };
   return {
-    rainChance: (date, hour) => rain[date]?.[hour] ?? null,
-    isHoliday: (date) => holidays.includes(date),
+    rainChance: (date, hour) => (inWindow(date) ? (file.days[date]?.rain[hour] ?? null) : null),
+    isHoliday: (date) => (file.days[date]?.holiday ?? null) !== null,
   };
 }
 
 /** The session the web would build, from a request line. Names are placeholders never sent to the model. */
 function toolContext(req: RequestLine, data: PlaceData, weather: WeatherSource): ToolContext {
-  const members = req.members.map((m, i) => ({
+  const budget = req.budget;
+  const members = memberIds(req).map((id, i) => ({
     userId: `${req.id}_m${i + 1}`,
     name: `Member ${i + 1}`,
     email: '',
-    interests: m.interests,
-    visitedPlaceIds: m.visited_place_ids,
-    amountVnd: m.amount_vnd,
-    capVnd: m.cap_vnd,
+    interests: req.interests[id] ?? [],
+    visitedPlaceIds: [],
+    amountVnd: budget.kind === 'individual' ? budget.amount : null,
+    capVnd: budget.kind === 'group' ? (budget.members[i]?.cap ?? null) : null,
   }));
-  const isGroup = members.length > 1 || req.group_total_vnd !== null;
   return {
     userId: members[0]!.userId,
-    groupId: isGroup ? req.id : null,
+    groupId: budget.kind === 'group' ? req.id : null,
     members,
-    groupTotalVnd: req.group_total_vnd,
+    groupTotalVnd: budget.kind === 'group' ? budget.total : null,
     data,
     weather,
     searchPlaces: (filters) => searchPlaces(data, filters),
+  };
+}
+
+/** A schedule stop in the travel-eval format: one entry per item, bought by every member. */
+function toPlanStop(s: Stop): PlanStop {
+  return {
+    date: s.date,
+    place: s.place_id,
+    start: s.start,
+    end: s.end,
+    items: s.item_ids.map((item) => ({ item })),
   };
 }
 
@@ -123,8 +160,15 @@ export async function runAgentCommand(
 ): Promise<PlanLine[]> {
   // Everything is checked before the first model call.
   const requests = readRequests(opts.requests);
-  const weather = readWeather(opts.weather ?? join(opts.data, 'weather.json'));
+  const weatherFile = readWeather(opts.weather ?? join(opts.data, 'weather.json'));
   const data = loadData(opts.data);
+  for (const req of requests) {
+    if (data.travelMinutes(req.startingPoint, req.startingPoint) === undefined) {
+      throw new Error(
+        `request ${req.id}: startingPoint ${req.startingPoint} is not a place in the travel-time matrix`,
+      );
+    }
+  }
 
   mkdirSync(opts.out, { recursive: true });
   const plansFile = join(opts.out, 'plans.jsonl');
@@ -136,13 +180,10 @@ export async function runAgentCommand(
   const plans: PlanLine[] = [];
 
   for (const req of requests) {
-    const ctx = toolContext(req, data, weather);
-    const request: PlanRequest = {
-      date: req.date,
-      start: req.start,
-      end: req.end,
-      ...(req.note ? { note: req.note } : {}),
-    };
+    const ctx = toolContext(req, data, weatherFor(weatherFile, req.asOf));
+    const ids = memberIds(req);
+    // One day for now: the first requested date.
+    const request: PlanRequest = { date: req.dates[0]!, start: req.hours.from, end: req.hours.to };
     const budget = newBudget();
     // The tool log is written as each call happens, and this count is what toolCalls reports.
     let toolLines = 0;
@@ -153,9 +194,9 @@ export async function runAgentCommand(
       const line: ToolLogLine = {
         requestId: req.id,
         seq: toolLines,
-        phase: record.phase,
         tool: record.tool,
         args: record.args,
+        phase: record.phase,
         ok: record.ok,
         ...(record.error !== undefined ? { error: record.error } : {}),
         ms: record.ms,
@@ -166,16 +207,15 @@ export async function runAgentCommand(
 
     const line: PlanLine = {
       requestId: req.id,
-      date: req.date,
       stops: [],
+      perPersonCost: Object.fromEntries(ids.map((id) => [id, 0])),
+      toolCalls: 0,
+      seconds: 0,
       candidates: [],
-      cost: null,
       valid: false,
       violations: [],
       limitReached: null,
       problems: [],
-      toolCalls: 0,
-      seconds: 0,
       usage: usageOf(budget),
     };
     try {
@@ -194,15 +234,16 @@ export async function runAgentCommand(
         line.limitReached = b.limitReached;
         line.problems = b.problems;
         if (b.result) {
-          line.stops = b.result.schedule.stops;
+          line.stops = b.result.schedule.stops.map(toPlanStop);
           line.valid = b.result.validation.ok;
           line.violations = b.result.validation.violations;
+          // member_n is the n-th member id of the request; the money comes from compute_cost only.
           const cost = b.result.cost;
-          line.cost = cost && {
-            perPersonVnd: cost.perPersonVnd,
-            groupVnd: cost.groupVnd,
-            members: cost.members,
-          };
+          if (cost) {
+            line.perPersonCost = Object.fromEntries(
+              ids.map((id, i) => [id, cost.members[i]?.spentVnd ?? 0]),
+            );
+          }
         }
       }
     } catch (err) {

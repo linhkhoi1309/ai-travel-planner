@@ -295,3 +295,11 @@ Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made 
 Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
 Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
 Rejected: nothing.
+
+## 2026-12-10 — published data and the travel-eval formats (Khoi, criterion 5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: check the repo against `travel-eval-2026-12-10.zip`, then bring the data and the agent command's formats in line with it.
+Kept: `eval.mjs --check-data` refused our `atp-data-export` copy (no `checked_at` on any place). The assistant cloned the product owners' repository and compared: hours, menu items and the travel matrix are identical, only metadata differs, and the dev set names their `data/` at `50d277c`. That folder is now in `data/` byte for byte with the dev set's `weather.json`, and `travel-eval/` is the zip byte for byte (PR #39); `--check-data` passes, 150 of 150 candidates. Then `src/eval/format.ts` and `run.ts` moved to the published formats, tests first (0214004): requests with `asOf`, `dates`, `hours`, `startingPoint` and a budget; weather as `{days: {date: {holiday, rain}}}` with the 7-day window counted from `asOf`; plan stops as `{date, place, start, end, items}` and `perPersonCost` by member id, still from `compute_cost` only.
+Changed: one new test reused the two-member fake proposal for an individual budget, which phase A rightly refuses (a score for `member_2`). The fake proposal was fixed in its own commit with the assertion unchanged, not the code and not the expectation.
+Rejected: editing `eval.mjs` or reformatting the data to make the check pass. Also not claimed yet: the agent still plans only the first date of a request, does not check the travel time from `startingPoint`, and its tool arguments do not match the eval's table; those are the next tasks.
