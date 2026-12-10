@@ -49,6 +49,57 @@ export const ScheduleSchema = z.object({
   stops: z.array(StopSchema).min(1),
 });
 
+/**
+ * A stop as the model writes it, in tool arguments and in its phase B answer:
+ * the plan format of travel-eval/README.md. `items` is what one member buys,
+ * and every member buys the same (no `for`); `qty` repeats an item.
+ */
+const Qty = z.number().int().min(1).max(20).optional();
+const startBeforeEnd = { message: 'a stop must end after it starts', path: ['end'] };
+
+/** In tool arguments: closed objects, so an extra key (a price, `for`) is refused. */
+export const ToolStopSchema = z
+  .strictObject({
+    date: IsoDate,
+    place: PlaceId,
+    start: Hhmm,
+    end: Hhmm,
+    items: z.array(z.strictObject({ item: ItemId, qty: Qty })).min(1),
+  })
+  .refine((s) => s.start < s.end, startBeforeEnd);
+
+/** In the phase B answer: unknown keys are dropped, as for every model output. */
+export const AnswerSchema = z.object({
+  stops: z
+    .array(
+      z
+        .object({
+          date: IsoDate,
+          place: PlaceId,
+          start: Hhmm,
+          end: Hhmm,
+          items: z.array(z.object({ item: ItemId, qty: Qty })).min(1),
+        })
+        .refine((s) => s.start < s.end, startBeforeEnd),
+    )
+    .min(1),
+});
+
+export type ToolStop = z.infer<typeof ToolStopSchema>;
+
+/** The schedule our code works on: one item id per unit bought, `qty` spelled out. */
+export function toSchedule(stops: ToolStop[]): Schedule {
+  return {
+    stops: stops.map((s) => ({
+      date: s.date,
+      place_id: s.place,
+      start: s.start,
+      end: s.end,
+      item_ids: s.items.flatMap((i) => Array<string>(i.qty ?? 1).fill(i.item)),
+    })),
+  };
+}
+
 export type Candidate = z.infer<typeof CandidateSchema>;
 export type Proposal = z.infer<typeof ProposalSchema>;
 export type Stop = z.infer<typeof StopSchema>;
