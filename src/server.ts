@@ -2,6 +2,7 @@ import { createModelClient } from './agent/anthropic.js';
 import { fileRunLog } from './agent/runLog.js';
 import { createApp } from './app.js';
 import { openDb } from './db.js';
+import { seedDemo } from './seedDemo.js';
 import { createForecastProvider } from './weather/openMeteo.js';
 
 const port = Number(process.env.PORT ?? 3000);
@@ -18,6 +19,10 @@ const forecast = createForecastProvider();
 forecast.get().catch((err: unknown) => console.warn(`weather: ${String(err)}`));
 
 const db = openDb(process.env.DATABASE_PATH ?? 'app.db');
+
+// The four test accounts of PA3.md, created once (DEMO_PASSWORD is a Railway variable).
+const demoPassword = process.env.DEMO_PASSWORD;
+if (demoPassword && seedDemo(db, demoPassword)) console.warn('Seeded the PA3 demo group.');
 
 // The key stays here, in the backend; without it the agent routes answer 503.
 const model = createModelClient();

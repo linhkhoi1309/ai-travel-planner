@@ -288,6 +288,14 @@ Kept: one origin for the screens and the API, so the session stays an httpOnly c
 Changed: the `index.html` fallback is mounted after a `/v1` catch-all, so a typo in an API path never answers 200 with the page. `tsc` did not know `import './style.css'` until `web/src/vite-env.d.ts` referenced `vite/client`.
 Rejected: any `VITE_` variable for the model, and calling the model from the browser. Not done yet: a click-through in a browser. Two Chrome browsers were connected and picking one needed the user, so the screens were checked by serving the build and requesting each app path and the bundle; the click-through is in the deployment checklist (task 3.4).
 
+## 2026-12-08 — deployment preparation and PA3.md (Bao, task 3.4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: what the Railway service needs (build, start, health check, variables), the four test accounts of PA3.md, a checklist to run on the URL, and my sections of `PA3.md`.
+Kept: `railway.json` (build the screens, `npm start`, `/health`), `docs/DEPLOY.md` with the variables (SQLite on a volume at `/data`) and the curl checks, and `seedDemo()` (test 96ae740 first): four members of one group with different low caps, created once at boot when `DEMO_PASSWORD` is set, so a restart keeps what testers changed. `PA3.md` now describes the confirmations, Save and the 422/404/503 answers as built, with links to the code and the tests.
+Changed: the password of the test accounts is a Railway variable, not a constant in `src/`: it has to appear in `PA3.md` anyway, but a password literal in code is what gitleaks and reviewers look for, and the deployment can change it without a commit.
+Rejected: creating the Railway project, paying for it or setting its variables from here. That is the user's account and money; the steps are in `docs/DEPLOY.md`.
+
 ## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -303,3 +311,11 @@ Asked for: the fix Khoi's review asked for: a model error (the $5 key cap spent,
 Kept: two failing tests committed first (e48a1f8, 500 instead of 503), then the code, with no test changed. Propose and build catch an error from the agent and answer 503 `agent-unavailable`. Propose deletes the draft it had just inserted; build leaves the draft `confirmed`, so a second Build works once the model is back. The server logs the error message only.
 Changed: build also stores the budget the loop had counted before the error, so a retry does not get back the tool calls already spent (both phases share 12). The time of the failed call is not counted, because the loop adds time only when it stops normally.
 Rejected: marking the propose draft `failed` instead of deleting it. That would need a new status that every route and the web screens would have to handle, for a draft with nothing in it.
+
+## 2026-12-10 — the rest of Khoi's review on #34, #35 and #36 (Bao)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the open points of the three reviews: a per-user limit on the agent (the demo accounts are public), `2026-02-31` accepted as a date, `redactNote` turning "an" / "do" into member refs, no test for 503 on viewing a draft and on Save, CI never running `npm run build`, and two wrong lines in `DEPLOY.md` / `PA3.md`. Test first.
+Kept: failing tests committed first (19aee35), then the code (185d2d2), with no test changed. Each user may run one agent phase at a time and start 20 proposes in a sliding hour; past that, `429 too-many-requests`, the hourly one with `Retry-After`. A propose refused for its body does not count. A date must format back to itself. A name part of 1–2 letters is replaced only where it is written as in the name ("An is vegetarian" → `member_1 is vegetarian`, "an outdoor café" stays). CI runs `npm run build` after the tests, and README, CI and CLAUDE.md list the same commands. `DEPLOY.md` expects `{"plans":[]}` and says a changed `DEMO_PASSWORD` needs a fresh database.
+Changed: the review suggested matching parts of at least 3 letters only. That would send a two-letter given name such as "An" to the model, so short parts are matched case-sensitively instead.
+Rejected: a `Content-Security-Policy` header on deadline day (review on #35, marked minor): a wrong policy would break the screens on the deployment with no time to notice. Noted for PA#4. The limits are in memory, per process: enough for one Railway instance, not for several.
