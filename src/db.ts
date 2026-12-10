@@ -49,6 +49,33 @@ const MIGRATIONS: string[] = [
      status TEXT NOT NULL CHECK (status IN ('saved', 'needs-revalidation')),
      cost_per_member TEXT NOT NULL
    );`,
+  `-- A draft belongs to the member who started it and nobody else sees it
+   -- (every draft route answers 404 to anyone but owner_id) until Save copies
+   -- its schedule into plans.
+   CREATE TABLE drafts (
+     id TEXT PRIMARY KEY,
+     owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+     status TEXT NOT NULL CHECK (status IN ('proposed', 'confirmed', 'built')),
+     request TEXT NOT NULL,
+     proposal TEXT,
+     pinned TEXT NOT NULL DEFAULT '[]',
+     removed TEXT NOT NULL DEFAULT '[]',
+     schedule TEXT,
+     limit_reached TEXT,
+     problems TEXT NOT NULL DEFAULT '[]',
+     budget TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   CREATE INDEX drafts_owner ON drafts (owner_id, group_id);
+   ALTER TABLE plans ADD COLUMN draft_id TEXT REFERENCES drafts(id);
+   ALTER TABLE plans ADD COLUMN schedule TEXT;
+   ALTER TABLE plans ADD COLUMN cost TEXT;
+   ALTER TABLE plans ADD COLUMN saved_by INTEGER REFERENCES users(id);
+   ALTER TABLE plans ADD COLUMN saved_at TEXT;
+   -- One plan per draft: pressing Save twice shares one schedule.
+   CREATE UNIQUE INDEX plans_draft ON plans (draft_id);`,
 ];
 
 export type Db = DatabaseSync;
