@@ -5,13 +5,14 @@
 // and after a limit warning; pressing Save twice shares one plan. The model is
 // a script (no network).
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import type { RunLogRecord } from '../src/agent/loop.js';
 import type { ModelRequest, ModelTurn } from '../src/agent/model.js';
 import type { Proposal } from '../src/agent/schemas.js';
 import type { MenuItem, Place } from '../src/data/types.js';
 import { openDb } from '../src/db.js';
+import { WeatherUnavailableError } from '../src/weather/openMeteo.js';
 import { FakeModelClient, final, toolCall } from './fixtures/fakeModel.js';
 import { MENU, MINUTES, PLACES, fixedWeather, makePlaceData } from './fixtures/placeData.js';
 
@@ -88,14 +89,30 @@ interface Setup {
   groupId: number;
 }
 
-async function setup(model: FakeModelClient | null = scriptedModel()): Promise<Setup> {
+interface SetupOptions {
+  proposesPerHour?: number;
+  now?: () => Date;
+  weather?: () => Promise<ReturnType<typeof fixedWeather>>;
+}
+
+async function setup(
+  model: FakeModelClient | null = scriptedModel(),
+  opts: SetupOptions = {},
+): Promise<Setup> {
   const log: RunLogRecord[] = [];
   const app = createApp({
     db: openDb(),
     data,
     sessionSecret: 'test-secret',
-    agent: model ? { model, onRunLog: (r) => log.push(r) } : undefined,
-    weather: async () => fixedWeather(),
+    agent: model
+      ? {
+          model,
+          onRunLog: (r) => log.push(r),
+          ...(opts.proposesPerHour === undefined ? {} : { proposesPerHour: opts.proposesPerHour }),
+        }
+      : undefined,
+    weather: opts.weather ?? (async () => fixedWeather()),
+    ...(opts.now ? { now: opts.now } : {}),
   });
   const signUp = async (name: string, email: string) => {
     const res = await request(app)
@@ -208,6 +225,16 @@ describe('phase A: POST /v1/groups/:id/agent/propose', () => {
     expect((await propose(s, s.alice.auth, { date: '12/12/2026' })).status).toBe(400);
   });
 
+  it('refuses a date that does not exist (2026-02-31, 2026-13-01) with 400', async () => {
+    const s = await setup();
+    for (const date of ['2026-02-31', '2026-13-01', '2026-04-31']) {
+      const res = await propose(s, s.alice.auth, { date });
+      expect(res.status, date).toBe(400);
+      expect(res.body.errors[0].pointer, date).toBe('/date');
+    }
+    expect(s.model.callCount).toBe(0);
+  });
+
   it('answers 503 agent-unavailable when the server has no model', async () => {
     const s = await setup(null);
     const res = await propose(s);
@@ -258,6 +285,83 @@ describe('a failed model call (key cap spent, API overloaded, network down)', ()
     const retry = await build(s, id);
     expect(retry.status).toBe(200);
     expect(retry.body.status).toBe('built');
+  });
+});
+
+describe('per-user limits on the agent (the demo accounts are public)', () => {
+  it('one agent phase per user at a time: a second propose while one runs is 429', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let calls = 0;
+    const model = new FakeModelClient(() => async (req: ModelRequest): Promise<ModelTurn> => {
+      calls++;
+      if (isPhaseA(req) && calls === 1) await gate;
+      return isPhaseA(req) ? final(PROPOSAL) : final(VALID);
+    });
+    const s = await setup(model);
+    const first = propose(s).then((r) => r);
+    await vi.waitFor(() => expect(model.callCount).toBe(1));
+
+    const second = await propose(s);
+    expect(second.status).toBe(429);
+    expect(second.type).toBe('application/problem+json');
+    expect(second.body.type).toMatch(/too-many-requests$/);
+    // Another member is not held up by Alice's run.
+    expect((await propose(s, s.binh.auth)).status).toBe(201);
+
+    release();
+    expect((await first).status).toBe(201);
+    expect((await propose(s)).status).toBe(201);
+  });
+
+  it('a build while the same user has a propose running is 429', async () => {
+    let release!: () => void;
+    let hold = false;
+    const gate = new Promise<void>((r) => (release = r));
+    const model = new FakeModelClient(() => async (req: ModelRequest): Promise<ModelTurn> => {
+      if (isPhaseA(req) && hold) await gate;
+      return isPhaseA(req) ? final(PROPOSAL) : final(VALID);
+    });
+    const s = await setup(model);
+    const id = (await propose(s)).body.id as string;
+    expect((await confirm(s, id)).status).toBe(200);
+
+    hold = true;
+    const running = propose(s).then((r) => r);
+    await vi.waitFor(() => expect(model.callCount).toBe(2));
+    const res = await build(s, id);
+    expect(res.status).toBe(429);
+    expect(res.body.type).toMatch(/too-many-requests$/);
+
+    release();
+    expect((await running).status).toBe(201);
+    expect((await build(s, id)).status).toBe(200);
+  });
+
+  it('at most N proposes per user per hour: the next is 429 with Retry-After, and the hour slides', async () => {
+    let t = Date.parse('2026-12-10T08:00:00Z');
+    const s = await setup(scriptedModel(), { proposesPerHour: 2, now: () => new Date(t) });
+    expect((await propose(s)).status).toBe(201);
+    t += 10 * 60_000;
+    expect((await propose(s)).status).toBe(201);
+
+    const third = await propose(s);
+    expect(third.status).toBe(429);
+    expect(third.body.type).toMatch(/too-many-requests$/);
+    expect(Number(third.headers['retry-after'])).toBe(50 * 60);
+    expect(s.model.callCount).toBe(2);
+    // The limit is per user.
+    expect((await propose(s, s.binh.auth)).status).toBe(201);
+
+    t += 50 * 60_000; // the first propose is now an hour old
+    expect((await propose(s)).status).toBe(201);
+  });
+
+  it('a propose refused before the model (bad body) does not count against the hour', async () => {
+    const s = await setup(scriptedModel(), { proposesPerHour: 1 });
+    expect((await propose(s, s.alice.auth, { date: '2026-02-31' })).status).toBe(400);
+    expect((await propose(s)).status).toBe(201);
+    expect((await propose(s)).status).toBe(429);
   });
 });
 
@@ -453,6 +557,32 @@ describe('confirmation 2: review, hand edit, Save', () => {
     const early = await save(s, id);
     expect(early.status).toBe(409);
     expect(early.body.type).toMatch(/no-schedule$/);
+  });
+});
+
+describe('no forecast after the build: reads and Save answer 503 weather-unavailable', () => {
+  it('GET /v1/drafts/:id and Save are 503, and Save shares nothing', async () => {
+    let up = true;
+    const s = await setup(scriptedModel(), {
+      weather: async () => {
+        if (!up) throw new WeatherUnavailableError('no forecast: offline');
+        return fixedWeather();
+      },
+    });
+    const { id } = await builtDraft(s);
+    up = false;
+
+    const view = await request(s.app).get(`/v1/drafts/${id}`).set('Authorization', s.alice.auth);
+    expect(view.status).toBe(503);
+    expect(view.body.type).toMatch(/weather-unavailable$/);
+    const res = await save(s, id);
+    expect(res.status).toBe(503);
+    expect(res.type).toBe('application/problem+json');
+    expect(res.body.type).toMatch(/weather-unavailable$/);
+    expect((await plans(s, s.binh.auth)).body.plans).toEqual([]);
+
+    up = true;
+    expect((await save(s, id)).status).toBe(201);
   });
 });
 
