@@ -68,6 +68,26 @@ const VALID = schedule(MUSEUM, BANH_MI, PARK_DRY);
 
 const isPhaseA = (req: ModelRequest) => req.system.includes('Phase A');
 
+/**
+ * Phase B answers in the travel-eval plan format (#42): `place` and `items`.
+ * The tests write schedules as the validator and Save see them; this is the
+ * same schedule as the model sends it. Anything else is sent as it is.
+ */
+function asPlanAnswer(answer: unknown): unknown {
+  const stops = (answer as { stops?: unknown } | null)?.stops;
+  if (!Array.isArray(stops)) return answer;
+  return {
+    stops: (stops as StopIn[]).map((s) => ({
+      date: s.date ?? SAT,
+      place: s.place_id,
+      start: s.start,
+      end: s.end,
+      items: s.item_ids.map((item) => ({ item })),
+    })),
+  };
+}
+const finalB = (answer: unknown) => final(asPlanAnswer(answer));
+
 /** Phase A answers the proposal; phase B answers each schedule in turn (the last one repeats). */
 function scriptedModel(...schedules: unknown[]) {
   let b = 0;
@@ -75,7 +95,7 @@ function scriptedModel(...schedules: unknown[]) {
     if (isPhaseA(req)) return final(PROPOSAL);
     const answer = schedules[Math.min(b, schedules.length - 1)] ?? VALID;
     b++;
-    return final(answer);
+    return finalB(answer);
   });
 }
 
@@ -268,7 +288,7 @@ describe('a failed model call (key cap spent, API overloaded, network down)', ()
     const model = new FakeModelClient(() => (req: ModelRequest): ModelTurn => {
       if (isPhaseA(req)) return final(PROPOSAL);
       if (failB) throw new Error('529 overloaded_error');
-      return final(VALID);
+      return finalB(VALID);
     });
     const s = await setup(model);
     const id = (await propose(s)).body.id as string;
@@ -296,7 +316,7 @@ describe('per-user limits on the agent (the demo accounts are public)', () => {
     const model = new FakeModelClient(() => async (req: ModelRequest): Promise<ModelTurn> => {
       calls++;
       if (isPhaseA(req) && calls === 1) await gate;
-      return isPhaseA(req) ? final(PROPOSAL) : final(VALID);
+      return isPhaseA(req) ? final(PROPOSAL) : finalB(VALID);
     });
     const s = await setup(model);
     const first = propose(s).then((r) => r);
@@ -320,7 +340,7 @@ describe('per-user limits on the agent (the demo accounts are public)', () => {
     const gate = new Promise<void>((r) => (release = r));
     const model = new FakeModelClient(() => async (req: ModelRequest): Promise<ModelTurn> => {
       if (isPhaseA(req) && hold) await gate;
-      return isPhaseA(req) ? final(PROPOSAL) : final(VALID);
+      return isPhaseA(req) ? final(PROPOSAL) : finalB(VALID);
     });
     const s = await setup(model);
     const id = (await propose(s)).body.id as string;
