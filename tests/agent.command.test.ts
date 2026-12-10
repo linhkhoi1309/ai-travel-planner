@@ -334,6 +334,85 @@ describe('the agent command', () => {
     expect(plan!.violations).toEqual([]);
   });
 
+  describe('dates, hours and the starting point of the request', () => {
+    const SUN = '2026-12-13';
+    const TWO_DAYS = { ...GROUP_REQUEST, dates: [SAT, SUN] };
+    const sunday = { ...stop('f02', '10:00', '10:45', ['f02-m1']), date: SUN };
+    /** The same plan every time the model answers phase B, so a problem it keeps ends in the repair limit. */
+    const keeps = (clock: FakeClock, schedule: unknown) => (n: number) =>
+      planScript(clock, schedule)[Math.min(n, 3)]!;
+
+    it('plans every requested date in one run, within one budget of tool calls', async () => {
+      const clock = new FakeClock();
+      const { out, model } = await run(
+        [{ id: 'two', ...TWO_DAYS }],
+        planScript(clock, { stops: [...VALID.stops, sunday] }),
+        clock,
+      );
+
+      const [plan] = readLines(join(out, 'plans.jsonl'));
+      expect(plan!.valid).toBe(true);
+      expect(plan!.problems).toEqual([]);
+      expect((plan!.stops as { date: string }[]).map((s) => s.date)).toEqual([SAT, SAT, SAT, SUN]);
+      // 85,000 on Saturday and 25,000 on Sunday: one budget for both dates.
+      expect(plan!.perPersonCost).toEqual({ m1: 110_000, m2: 110_000 });
+      const sent = JSON.stringify(model.requests);
+      expect(sent).toContain(SUN);
+      expect(sent).toContain('starting_point');
+    });
+
+    it('sends back a requested date with no stop, until the repair limit', async () => {
+      const clock = new FakeClock();
+      const { out } = await run([{ id: 'two', ...TWO_DAYS }], keeps(clock, VALID), clock);
+
+      const [plan] = readLines(join(out, 'plans.jsonl'));
+      expect(plan!.limitReached).toBe('repairs');
+      expect(String(plan!.problems)).toMatch(new RegExp(`${SUN}.*no stop|no stop.*${SUN}`));
+    });
+
+    it('sends back a stop on a date that was not requested', async () => {
+      const clock = new FakeClock();
+      const { out } = await run(
+        [{ id: 'one', ...GROUP_REQUEST }],
+        keeps(clock, { stops: [...VALID.stops, sunday] }),
+        clock,
+      );
+
+      const [plan] = readLines(join(out, 'plans.jsonl'));
+      expect(plan!.limitReached).toBe('repairs');
+      expect(String(plan!.problems)).toMatch(new RegExp(`${SUN}.*not.*requested`));
+    });
+
+    it('sends back a stop outside the requested hours', async () => {
+      const clock = new FakeClock();
+      const { out } = await run(
+        [{ id: 'late', ...GROUP_REQUEST, hours: { from: '09:00', to: '22:00' } }],
+        keeps(clock, VALID),
+        clock,
+      );
+
+      const [plan] = readLines(join(out, 'plans.jsonl'));
+      expect(plan!.limitReached).toBe('repairs');
+      expect(String(plan!.problems)).toMatch(/f01.*08:00.*09:00–22:00/);
+    });
+
+    it('checks the travel time from the starting point to the first stop (V3)', async () => {
+      const clock = new FakeClock();
+      // f05 → f01 takes 8 minutes; the first stop starts at 08:00, the start of the hours.
+      const { out } = await run(
+        [{ id: 'start', ...GROUP_REQUEST, startingPoint: 'f05' }],
+        keeps(clock, VALID),
+        clock,
+      );
+
+      const [plan] = readLines(join(out, 'plans.jsonl'));
+      expect(plan!.valid).toBe(false);
+      expect(plan!.violations).toEqual([
+        expect.objectContaining({ rule: 'V3_TRAVEL_TIME', stop: 0 }),
+      ]);
+    });
+  });
+
   it('takes the weather file from --weather when given', async () => {
     rmSync(join(data, 'weather.json'));
     const weather = join(dir, 'weather.ours.json');
