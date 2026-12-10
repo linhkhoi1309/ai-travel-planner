@@ -61,16 +61,38 @@ Save runs the validator (V1–V5) on the stored schedule, with the caps as they 
 
 ## Place data
 
-We use the class's shared place data, **`atp-data-export`**, published by the product owners (places checked on 24/11/2026; `places.json` dated 03/12/2026): 150 places, 602 menu items and the motorbike travel-time matrix. The files are in [`data/`](data/), copied from the published zip **byte for byte** and never edited. `.gitattributes` turns off line-ending conversion for them and `.prettierignore` skips them. Its own README (in Vietnamese) is [`data/README.md`](data/README.md).
+We use the class's shared place data as the product owners publish it in their repository, [DuyITLOR/ai-travel-planner `data/`](https://github.com/DuyITLOR/ai-travel-planner/tree/main/data), at commit **`50d277c`** (December 9, 2026; places checked on 24/11/2026): 150 places, 602 menu items and the motorbike travel-time matrix. This is the version `travel-eval/dev-set/README.md` names. The files are in [`data/`](data/), copied **byte for byte** and never edited. `.gitattributes` turns off line-ending conversion for them, and prettier and eslint skip them. Its own README (in Vietnamese) is [`data/README.md`](data/README.md).
+
+`data/weather.json` is the dev set's frozen forecast ([`travel-eval/dev-set/weather.json`](travel-eval/dev-set/weather.json), Open-Meteo, December 14–22, 2026), copied unchanged as the dev-set README asks. The agent command reads the weather from there, never from the live forecast.
 
 | File                      | sha256                                                             |
 | ------------------------- | ------------------------------------------------------------------ |
-| `places.json`             | `b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730` |
-| `menu_items.json`         | `39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c` |
-| `travel_time_matrix.json` | `9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46` |
-| `README.md`               | `cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7` |
+| `places.json`             | `c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b` |
+| `menu_items.json`         | `a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95` |
+| `travel_time_matrix.json` | `98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535` |
+| `README.md`               | `32e7993e36034436fa8dce8562a881b24ea2daab5bed53cfddb6592d7550b276` |
+| `csv/places.csv`          | `12e8da21db6b02485ad44914391a0c4f0bf639b205aabdb59ef4e2a60003fdb5` |
+| `csv/menu_items.csv`      | `160e60b650282814e1e401a5c9080b5476299f20fb121a23083874808788e4fe` |
+| `weather.json`            | `cc53fbc7231e155473d54e9ebecdb3c8b510e378043b3aa8d8774d365ea559b9` |
 
-Check them with `sha256sum data/*`.
+Check them with `sha256sum data/*.json data/README.md data/csv/*`. Until December 10 we used the earlier export, `atp-data-export`; it has the same hours, menu items and travel times but no `checked_at`, which `eval.mjs` requires.
+
+## Eval
+
+[`travel-eval/`](travel-eval/) is the lecturer's eval as published on December 10, 2026, byte for byte: `eval.mjs`, its README, the dev set (12 requests and the frozen weather) and the fictional fixtures. It needs Node 22 and nothing else.
+
+| File                     | sha256                                                             |
+| ------------------------ | ------------------------------------------------------------------ |
+| `eval.mjs`               | `ce6c207a54e54de4a8e6ffbb4e42831be59bbe3edaa0e8c85a29fb5031bff559` |
+| `README.md`              | `d7a0d98f6603224e9ae3f89acbda6ed4dc71d8f61329219b24a044154ff90e53` |
+| `dev-set/README.md`      | `14b7cf027f419abbb1b7ee66a239f6631323dd98cdd530e0aaf0f6fedb53d46a` |
+| `dev-set/requests.jsonl` | `893a0b6957b89aee2af5a57bf3e08b389ff878e909ff0e771925f9fe1dd9a1ea` |
+| `dev-set/weather.json`   | `cc53fbc7231e155473d54e9ebecdb3c8b510e378043b3aa8d8774d365ea559b9` |
+
+```sh
+node travel-eval/eval.mjs --data data --check-data
+node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.jsonl   --plans runs/<date>/plans.jsonl --tools runs/<date>/tool-log.jsonl
+```
 
 ## Agent command
 

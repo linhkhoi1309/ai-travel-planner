@@ -3,3 +3,4 @@
 # Published course files (shared data, eval.mjs) are kept byte for byte: no line-ending conversion.
 data/** -text
 eval/** -text
+travel-eval/** -text

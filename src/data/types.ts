@@ -1,4 +1,4 @@
-// Types of the shared place data in data/ (atp-data-export). The fields and
+// Types of the shared place data in data/ (the product owners' data at 50d277c). The fields and
 // their meaning are documented in data/README.md; keep these in step with it.
 
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
