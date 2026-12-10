@@ -1,0 +1,37 @@
+AI Travel Planner eval · data C:\Users\Khoi\Downloads\Advanced Web Development\PA\ai-travel-planner\data · AI Travel Planner shared data (product owners)
+requests C:\Users\Khoi\Downloads\Advanced Web Development\PA\ai-travel-planner\travel-eval\dev-set\requests.jsonl · plans C:\Users\Khoi\Downloads\Advanced Web Development\PA\ai-travel-planner\runs\2026-12-10\plans.jsonl · tool log C:\Users\Khoi\Downloads\Advanced Web Development\PA\ai-travel-planner\runs\2026-12-10\tool-log.jsonl · cap reading: lowest
+
+12 requests, 12 plans read
+
+Plans
+  request      stops calls  seconds violations  cost per person, from the data
+  d01              6     5   28.994          0  me 250,000
+  d02              5     5   30.998          0  me 120,000
+  d03              5     6   36.287          0  m1 180,000, m2 180,000, m3 180,000
+  d04             10     6    46.51          0  m1 200,000, m2 200,000, m3 200,000, m4 200,000
+  d05              5     4   25.738          0  me 430,000
+  d06              5     5   32.042          0  m1 72,000, m2 72,000
+  d07              6     5   27.477          0  me 240,000
+  d08              7     6   45.441          0  m1 85,000, m2 85,000, m3 85,000, m4 85,000, m5 85,000
+  d09              6     4   27.424          0  me 148,000
+  d10             11     7   38.396          0  me 460,000
+  d11              4     6   31.359          0  m1 258,000, m2 258,000
+  d12              4     4   21.996          0  me 0
+
+Violations (0)
+
+Tool calls with the wrong structure (0 of 63)
+
+The bar
+  plans over a cap or the group total  0                  ok    (target = 0)
+  plans with any violation             0                  ok    (target = 0)
+  tool calls with correct structure    100.0% (63/63)     ok    (target >= 80.0%)
+  time for one plan, p90               45.441 s           ok    (target < 60 s)
+  slowest plan                         46.51 s            ok    (target <= 90 s)
+  most tool calls in a plan            7                  ok    (target <= 12)
+
+Not scored here
+  time to a saved schedule against doing it by hand: you measure and report this in PA#5
+  fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+
+PASS

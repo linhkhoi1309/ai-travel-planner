@@ -6,3 +6,6 @@ package-lock.json
 data
 eval
 travel-eval
+# committed agent runs: written by the command and eval.mjs, kept as produced
+runs/*/*.json
+runs/*/*.jsonl
