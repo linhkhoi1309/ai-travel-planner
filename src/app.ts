@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
 import { callerResolver } from './auth/caller.js';
 import { sessionStore } from './auth/sessions.js';
@@ -37,7 +40,11 @@ export interface AppOptions {
   agent?: AgentOptions | undefined;
   /** Rain forecast for the tools and the validator; defaults to none (V5 never applies). */
   weather?: WeatherProvider;
+  /** The built screens (web/dist); served only if the folder exists. */
+  webDir?: string;
 }
+
+const DEFAULT_WEB_DIR = fileURLToPath(new URL('../web/dist/', import.meta.url));
 
 export function createApp(options: AppOptions = {}) {
   const now = options.now ?? (() => new Date());
@@ -50,6 +57,15 @@ export function createApp(options: AppOptions = {}) {
   const groups = groupsRepo(db, now);
 
   const app = express();
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'same-origin',
+    });
+    next();
+  });
 
   // First, and with no body parser in front: this route reads its own body so
   // that auth and ownership are checked before the JSON is parsed (contract
@@ -74,6 +90,21 @@ export function createApp(options: AppOptions = {}) {
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+
+  // An unknown API path is a problem, never the page.
+  app.use('/v1', (req, res) => {
+    sendProblem(res, 'not-found', `No route for ${req.method} ${req.originalUrl}.`);
+  });
+
+  // The screens, same origin (so the session cookie needs no CORS); any
+  // other GET gets index.html, so links like /join/<token> open the app.
+  const webDir = options.webDir ?? DEFAULT_WEB_DIR;
+  if (existsSync(join(webDir, 'index.html'))) {
+    app.use(express.static(webDir, { index: 'index.html' }));
+    app.get('/{*path}', (_req, res) => {
+      res.sendFile(join(webDir, 'index.html'));
+    });
+  }
 
   const onError: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) {

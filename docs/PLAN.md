@@ -18,30 +18,30 @@ This is the first time the agent runs for real. The grader checks five things: *
 
 Last updated: 2026-12-08 by Bao.
 
-| Task                                           | Owner | Status                            | Evidence |
-| ---------------------------------------------- | ----- | --------------------------------- | -------- |
-| 0.1 Get `travel-eval/`                         | K     | Waiting: not published to us yet  |          |
-| 0.2 Railway service + volume + variables       | B     | To do                             |          |
-| 0.3 Setup PR (data, deps, Haiku, Never list)   | K     | Done                              | #20      |
-| 0.4 Interface stubs (schemas, cost, validator) | K     | Done                              | #21      |
-| 1.1 Data loading + search                      | B     | Done (tests first: 8504f50)       | #26      |
-| 1.2 Auth + database                            | B     | In review (tests first: bcd2c38)  | #27      |
-| 1.3 `compute_cost`                             | K     | Done                              | #22      |
-| 1.4 Validator V1–V5 (tests first)              | K     | Done                              | #23      |
-| 2.1 Groups + invites + caps on the DB          | B     | In review (tests first: 7114143)  | #29      |
-| 2.2 The seven tools                            | K     | Done                              | #24      |
-| 2.3 Agent loop + limits (tests first)          | K     | Done                              | #25      |
-| 2.4 Anthropic client                           | K     | Done                              | #28      |
-| 2.5 Drafts, confirmations, Save (tests first)  | B     | In review (tests first: fdb2105)  | #34      |
-| 2.6 Web screens                                | B     | To do                             |          |
-| 3.1 Agent command                              | K     | To do                             |          |
-| 3.2 Committed run + `eval.mjs` report          | K     | To do                             |          |
-| 3.3 Cost per plan with arithmetic              | K     | Done: $0.0061 average (Haiku 5.5) | #30, #31 |
-| 3.4 Deploy + checklist on the URL              | B     | To do                             |          |
-| 3.5 Recording ≤ 5 min                          | B     | To do                             |          |
-| 3.6 `PA3.md`                                   | K     | Draft merged: gaps marked TO FILL | #33      |
-| 3.7 Self-assessment + AI-LOG review            | B + K | To do                             |          |
-| 3.8 Tag `pa3`, zip, submit                     | K     | To do                             |          |
+| Task                                           | Owner | Status                                  | Evidence |
+| ---------------------------------------------- | ----- | --------------------------------------- | -------- |
+| 0.1 Get `travel-eval/`                         | K     | Waiting: not published to us yet        |          |
+| 0.2 Railway service + volume + variables       | B     | To do                                   |          |
+| 0.3 Setup PR (data, deps, Haiku, Never list)   | K     | Done                                    | #20      |
+| 0.4 Interface stubs (schemas, cost, validator) | K     | Done                                    | #21      |
+| 1.1 Data loading + search                      | B     | Done (tests first: 8504f50)             | #26      |
+| 1.2 Auth + database                            | B     | In review (tests first: bcd2c38)        | #27      |
+| 1.3 `compute_cost`                             | K     | Done                                    | #22      |
+| 1.4 Validator V1–V5 (tests first)              | K     | Done                                    | #23      |
+| 2.1 Groups + invites + caps on the DB          | B     | In review (tests first: 7114143)        | #29      |
+| 2.2 The seven tools                            | K     | Done                                    | #24      |
+| 2.3 Agent loop + limits (tests first)          | K     | Done                                    | #25      |
+| 2.4 Anthropic client                           | K     | Done                                    | #28      |
+| 2.5 Drafts, confirmations, Save (tests first)  | B     | In review (tests first: fdb2105)        | #34      |
+| 2.6 Web screens                                | B     | In review (server tests first: f35eb1e) | feat/web |
+| 3.1 Agent command                              | K     | To do                                   |          |
+| 3.2 Committed run + `eval.mjs` report          | K     | To do                                   |          |
+| 3.3 Cost per plan with arithmetic              | K     | Done: $0.0061 average (Haiku 5.5)       | #30, #31 |
+| 3.4 Deploy + checklist on the URL              | B     | To do                                   |          |
+| 3.5 Recording ≤ 5 min                          | B     | To do                                   |          |
+| 3.6 `PA3.md`                                   | K     | Draft merged: gaps marked TO FILL       | #33      |
+| 3.7 Self-assessment + AI-LOG review            | B + K | To do                                   |          |
+| 3.8 Tag `pa3`, zip, submit                     | K     | To do                                   |          |
 
 ## How we stay in sync
 
