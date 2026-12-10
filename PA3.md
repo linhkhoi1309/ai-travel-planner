@@ -24,10 +24,11 @@ The product owners' shared data, **[DuyITLOR/ai-travel-planner `data/`](https://
 
 ## 3. The agent command and the committed run
 
-- **Command:** `npm run agent -- --data data/ --requests <file> --out runs/<date>/ [--weather <file>]` ([README, "Agent command"](README.md#agent-command)). It reads the weather from a file (`<data>/weather.json` or `--weather`), never the live forecast, and accepts every candidate at confirmation 1. `toolCalls` in each plan is its number of lines in `tool-log.jsonl`. ⏳ TO FILL (task 3.2): the file formats, if `travel-eval/` changes them.
-- **Committed run:** [`runs/2026-12-08/`](runs/2026-12-08/): `plans.jsonl` (6 plans), `tool-log.jsonl` (42 tool calls) and a README with the command, the sha256 of every input and output, and what we checked by hand. 6 of 6 plans valid, no limit reached, no repair round, $0.006236 per plan on Claude Haiku 5.5. Rechecked outside the agent: every plan is still valid with the same data and weather, and every plan’s `toolCalls` equals its lines in the tool log.
-- **Result reported by `eval.mjs`:** ⏳ TO FILL: the report if `travel-eval/` is published before the deadline; otherwise the sentence “`eval.mjs` was not published by the deadline, so the run has no eval report.”
-- **Requests:** our own, [`requests/our-requests.jsonl`](requests/our-requests.jsonl), since the dev set was not published: a group of four with caps 500k / 300k / 400k / 250k, museums and galleries on a Monday (seven places close on Monday), open-air places on a rainy Sunday, one person with an amount, an evening with caps down to 120k, and members who have visited the best-known places. The weather is [`requests/weather.ours.json`](requests/weather.ours.json), made up for the run (a rainy afternoon on 2026-12-13), not a real forecast.
+- **Command:** `npm run agent -- --data data/ --requests travel-eval/dev-set/requests.jsonl --out runs/<date>/ [--weather <file>]` ([README, "Agent command"](README.md#agent-command)). It reads and writes the formats of [`travel-eval/README.md`](travel-eval/README.md) (requests, `weather.json`, `plans.jsonl`, `tool-log.jsonl`), reads the weather from the data folder (`<data>/weather.json` or `--weather`), never the live forecast, and accepts every candidate at confirmation 1. `toolCalls` in each plan is its number of lines in `tool-log.jsonl`, written as each call happens.
+- **Committed run:** [`runs/2026-12-10/`](runs/2026-12-10/), on the lecturer's dev set ([`travel-eval/dev-set/requests.jsonl`](travel-eval/dev-set/requests.jsonl), 12 requests) with the product owners' data and the dev set's frozen weather: `plans.jsonl` (12 plans), `tool-log.jsonl` (63 tool calls), `eval-report.txt` and `eval-summary.json` from `eval.mjs`, and a README with both commands and the sha256 of every input and output.
+- **Result reported by `eval.mjs`:** **`PASS`** (exit code 0): 0 violations in 12 plans, 63 of 63 tool calls with the correct structure (100%), p90 time 45.441 s, slowest plan 46.51 s, at most 7 tool calls in a plan; no limit reached, no repair round. The full report is [`runs/2026-12-10/eval-report.txt`](runs/2026-12-10/eval-report.txt). Rescore it with `node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.jsonl --plans runs/2026-12-10/plans.jsonl --tools runs/2026-12-10/tool-log.jsonl`. It says the plans are valid, not that they are good: `d12` spends nothing (four free religious sites), see the run README.
+- **Cost:** $0.1117933 for the 12 plans, **$0.0093161 per plan** on Claude Haiku 5.5, with the arithmetic in the [run README](runs/2026-12-10/README.md#cost-of-one-plan).
+- **Earlier run:** [`runs/2026-12-08/`](runs/2026-12-08/), on six requests of our own in our earlier format and the earlier data, made before `travel-eval/` was published. It has no eval report and is kept as history.
 
 ## 4. The screen recording
 
@@ -74,7 +75,7 @@ The limits are constants enforced in [`src/agent/loop.ts`](src/agent/loop.ts), n
 | `V4_SPENDING`      | a member above their own amount or the lowest cap in the group; the group above its total   |
 | `V5_RAIN`          | an outdoor stop in an hour above 60% chance of rain, within the 7-day forecast              |
 
-The rain rule is proven with a fixed weather file (`tests/fixtures/weather.fixed.json`), whatever the live forecast says. V4 follows the brief's reading; ⏳ TO FILL: confirm it matches `eval.mjs` once `travel-eval/` is published.
+The rain rule is proven with a fixed weather file (`tests/fixtures/weather.fixed.json`), whatever the live forecast says. V4 follows the reading `eval.mjs` scores with by default (`--cap-reading lowest`, `travel-eval/README.md` "Spending"): one person within their amount; in a group, every member within the lowest cap anyone set and the group within its total; a group with no caps only within its total. Checked against `limitOf` in `travel-eval/eval.mjs` on 2026-12-10.
 
 ### Groups and spending caps
 
