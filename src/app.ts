@@ -7,9 +7,12 @@ import { groupsRepo } from './groups/repo.js';
 import type { PlaceData } from './data/types.js';
 import { sendProblem } from './problem.js';
 import { authRouter } from './routes/auth.js';
+import { draftsRouter, type AgentOptions } from './routes/drafts.js';
 import { groupsRouter } from './routes/groups.js';
 import { placesRouter } from './routes/places.js';
 import { seedAppendixA } from './seed.js';
+import { WeatherUnavailableError } from './weather/openMeteo.js';
+import { noForecast, type WeatherProvider } from './weather/source.js';
 import { spendingCapRouter } from './routes/spendingCap.js';
 
 export interface AppOptions {
@@ -27,6 +30,13 @@ export interface AppOptions {
   sessionSecret?: string;
   /** Add Secure to the session cookie (production, behind HTTPS). */
   secureCookies?: boolean;
+  /**
+   * The planning agent. Without it the agent routes answer 503. Tests pass a
+   * fake model; only server.ts passes the real client, so no test can reach it.
+   */
+  agent?: AgentOptions | undefined;
+  /** Rain forecast for the tools and the validator; defaults to none (V5 never applies). */
+  weather?: WeatherProvider;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -49,6 +59,17 @@ export function createApp(options: AppOptions = {}) {
   app.use(placesRouter(data));
   app.use(authRouter({ db, sessions, data, secureCookies, now }));
   app.use(groupsRouter(groups, sessions));
+  app.use(
+    draftsRouter({
+      db,
+      groups,
+      sessions,
+      data,
+      weather: options.weather ?? noForecast,
+      agent: options.agent,
+      now,
+    }),
+  );
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
@@ -57,6 +78,15 @@ export function createApp(options: AppOptions = {}) {
   const onError: ErrorRequestHandler = (err, _req, res, next) => {
     if (res.headersSent) {
       next(err);
+      return;
+    }
+    // No forecast: never plan or save as if it were dry (V5).
+    if (err instanceof WeatherUnavailableError) {
+      sendProblem(
+        res,
+        'weather-unavailable',
+        'No weather forecast right now; try again in a minute.',
+      );
       return;
     }
     // Body parser errors on the JSON routes are the client's, not ours.

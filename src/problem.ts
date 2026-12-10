@@ -20,6 +20,15 @@ export const PROBLEMS = {
   'email-taken': { status: 409, title: 'Email already registered' },
   'invalid-credentials': { status: 401, title: 'Invalid credentials' },
   'invite-not-found': { status: 404, title: 'Invite not found' },
+  'draft-not-found': { status: 404, title: 'Draft not found' },
+  'places-not-confirmed': { status: 409, title: 'Places not confirmed' },
+  'no-proposal': { status: 409, title: 'No proposal' },
+  'no-schedule': { status: 409, title: 'No schedule' },
+  'agent-busy': { status: 409, title: 'Agent busy' },
+  'plan-invalid': { status: 422, title: 'Plan breaks the rules' },
+  'too-many-requests': { status: 429, title: 'Too many requests' },
+  'agent-unavailable': { status: 503, title: 'Agent unavailable' },
+  'weather-unavailable': { status: 503, title: 'Weather forecast unavailable' },
   internal: { status: 500, title: 'Internal error' },
 } as const;
 

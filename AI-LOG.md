@@ -272,6 +272,14 @@ Kept: 15 tests committed first (7114143, red), then the code, with no test chang
 Changed: the stub token of contract Appendix A could not simply stay. On the deployment, `Bearer 2` would let anyone act as user 2. `createApp()` now seeds Appendix A and turns the stub on only when no database is passed in (the tests); `server.ts` passes the real database, so production has neither, and a test checks the stub gets 401 there. The contract says this in Appendix A, in its own commit with a changelog line (1fe280e); sections 1–4 did not change. The global `express.json()` is gone: every router mounts it on its own routes, so nothing parses a body in front of the spending-cap route by accident.
 Rejected: keeping the PA#2 in-memory `Store` for the spending-cap route beside the database until PA#4. Two stores would let a cap set through one route disagree with the group view and the agent's `PlanContext`, which read the database.
 
+## 2026-12-08 — drafts, the two confirmations and Save (Bao, task 2.5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the draft routes (propose, confirm-places, build, GET/PATCH, save) and the group's saved plans, wired to Khoi's loop, tests first.
+Kept: 24 tests committed first (fdb2105, red), then the code, with no test changed. Every draft route answers anyone but the owner with the same `404 draft-not-found` as an unknown draft, and `/v1/groups/:id/plans` lists only saved plans, so a second member sees nothing before Save through direct requests (rubric criterion 3). Build before confirmation 1 is 409. Save parses the stored schedule with the schema again, then runs V1–V5 with the caps as they are **now**: a cap lowered after the build makes Save answer 422 `V4_SPENDING`. Each rule has a direct-request test (invented place, invented item, short gap, member over the lowest cap, closed place after a hand edit, outdoor stop at 80% rain). `plans.draft_id` is unique, so Save twice returns the same `planId`.
+Changed: `createApp()` gets no model unless one is passed in; only `server.ts` calls `createModelClient()`. Defaulting to the real client would make `npm test` call Anthropic on any machine whose shell has `ANTHROPIC_API_KEY` set (CLAUDE.md, Never). The user's free-text note goes into the prompt (my review note on #25), so it now loses every email and every member's name (the whole name and each part become `member_n`); a test sends a note with a name and an email and checks neither reaches the fake model's requests nor the run log. The first local smoke test of `server.ts` hung because a `node -e` in the same command waited on stdin; the server was re-run in the background and checked with `curl`: search, register, group, 503 without a key, 401 for `Bearer 1`.
+Rejected: letting a hand edit (`PATCH`) bring back a place the user removed at confirmation 1; it is 400, so "a removed place is not in the schedule" holds after review too. Also rejected: saving the best draft of a run that hit a limit without the validator; Save treats it like any other schedule. After #32 merged, my own Open-Meteo fetch, which fell back to "no forecast" (V5 off) when the API failed, was dropped for Khoi's provider: with no forecast, the agent routes and Save answer 503 `weather-unavailable` instead of planning or saving as if the day were dry (test 681a4a1 first).
+
 ## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -279,3 +287,11 @@ Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made 
 Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
 Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
 Rejected: nothing.
+
+## 2026-12-09 — a failed model call answered 500 (Bao, review on #34)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: a model error (the $5 key cap spent, an overloaded API, a network error) made propose and build answer 500, and propose left a `proposed` draft with no proposal that confirm then refused with 409 `no-proposal`. Test first.
+Kept: two failing tests committed first (e48a1f8, 500 instead of 503), then the code, with no test changed. Propose and build catch an error from the agent and answer 503 `agent-unavailable`. Propose deletes the draft it had just inserted; build leaves the draft `confirmed`, so a second Build works once the model is back. The server logs the error message only.
+Changed: build also stores the budget the loop had counted before the error, so a retry does not get back the tool calls already spent (both phases share 12). The time of the failed call is not counted, because the loop adds time only when it stops normally.
+Rejected: marking the propose draft `failed` instead of deleting it. That would need a new status that every route and the web screens would have to handle, for a draft with nothing in it.
