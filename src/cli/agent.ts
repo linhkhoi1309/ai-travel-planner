@@ -1,10 +1,10 @@
 // The agent command (task 3.1, rubric criterion 5):
 //
-//   npm run agent -- --data data/ --requests eval/our-requests.jsonl --out runs/<date>/ [--weather <file>]
+//   npm run agent -- --data data/ --requests travel-eval/dev-set/requests.jsonl --out runs/<date>/ [--weather <file>]
 //
 // Plans every request line with the real model (it spends tokens: the key
 // comes from ANTHROPIC_API_KEY, loaded from .env by the npm script) and writes
-// <out>/plans.jsonl and <out>/tool-log.jsonl. The weather comes from
+// <out>/plans.jsonl and <out>/tool-log.jsonl (travel-eval formats). The weather comes from
 // <data>/weather.json or --weather, never the live forecast. Confirmation 1
 // accepts every candidate. The full run log (prompts, model calls) goes to
 // logs/runs/ (gitignored); the key is never printed or logged.

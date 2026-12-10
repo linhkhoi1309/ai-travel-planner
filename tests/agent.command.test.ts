@@ -1,10 +1,13 @@
 // The agent command (task 3.1, rubric criterion 5): `npm run agent -- --data
 // --requests --out` plans every request line with the same loop and limits as
 // the web, reads the weather from the data folder (never the live forecast),
-// and writes plans.jsonl and tool-log.jsonl. toolCalls and seconds in each
-// plan come from the same counter that writes the tool log, or eval.mjs
-// reports TOOL_COUNT_MISMATCH. Fake model, manual clock, temp folders: no
-// network, no real time.
+// and writes plans.jsonl and tool-log.jsonl. Every file is in the format of
+// travel-eval/README.md: requests with asOf, dates, hours, startingPoint and a
+// budget; weather.json as {days: {date: {holiday, rain}}}; plans with stops of
+// {date, place, start, end, items: [{item}]} and perPersonCost by member id.
+// toolCalls and seconds in each plan come from the same counter that writes
+// the tool log, or eval.mjs reports TOOL_COUNT_MISMATCH. Fake model, manual
+// clock, temp folders: no network, no real time.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -70,16 +73,55 @@ const IN_THE_RAIN = {
   stops: [stop('f01', '08:00', '10:00', ['f01-m1']), stop('f04', '14:00', '15:00', ['f04-m1'])],
 };
 
+// A request line in the travel-eval format. asOf is the Saturday, so SAT is inside the forecast.
 const GROUP_REQUEST = {
-  date: SAT,
-  start: '08:00',
-  end: '22:00',
-  members: [
-    { interests: ['history', 'food'], cap_vnd: 300_000 },
-    { interests: ['nightlife'], cap_vnd: 150_000 },
-  ],
-  group_total_vnd: 1_000_000,
+  asOf: SAT,
+  dates: [SAT],
+  hours: { from: '08:00', to: '22:00' },
+  startingPoint: 'f01',
+  budget: {
+    kind: 'group',
+    total: 1_000_000,
+    members: [
+      { id: 'm1', cap: 300_000 },
+      { id: 'm2', cap: 150_000 },
+    ],
+  },
+  interests: { m1: ['history', 'food'], m2: ['nightlife'] },
 };
+
+const INDIVIDUAL_REQUEST = {
+  asOf: SAT,
+  dates: [SAT],
+  hours: { from: '08:00', to: '22:00' },
+  startingPoint: 'f01',
+  budget: { kind: 'individual', amount: 200_000 },
+  interests: { me: ['history'] },
+};
+
+/** tests/fixtures/weather.fixed.json in the travel-eval weather format. */
+function evalWeather(): unknown {
+  const fixed = JSON.parse(
+    readFileSync(new URL('./fixtures/weather.fixed.json', import.meta.url), 'utf8'),
+  ) as { holidays: string[]; rain: Record<string, number[]> };
+  return {
+    days: Object.fromEntries(
+      Object.entries(fixed.rain).map(([date, rain]) => [
+        date,
+        { holiday: fixed.holidays.includes(date) ? 'A holiday' : null, rain },
+      ]),
+    ),
+  };
+}
+
+/** A stop as plans.jsonl writes it (travel-eval format): one entry per item, bought by everyone. */
+const evalStop = (s: ReturnType<typeof stop>) => ({
+  date: s.date,
+  place: s.place_id,
+  start: s.start,
+  end: s.end,
+  items: s.item_ids.map((item) => ({ item })),
+});
 
 let dir: string;
 let data: string;
@@ -115,10 +157,7 @@ beforeEach(() => {
     minutes: ids.map((a) => ids.map((b) => MINUTES[a]![b]!)),
     distance_m: ids.map((a) => ids.map((b) => MINUTES[a]![b]! * 400)),
   });
-  writeFileSync(
-    join(data, 'weather.json'),
-    readFileSync(new URL('./fixtures/weather.fixed.json', import.meta.url)),
-  );
+  writeJson(join(data, 'weather.json'), evalWeather());
   // The command must never fetch: the weather comes from the data folder.
   vi.stubGlobal('fetch', () => Promise.reject(new Error('the agent command fetched')));
 });
@@ -129,10 +168,10 @@ afterEach(() => {
 });
 
 /** Two model calls per phase (one tool call, then the answer), each taking 2 s of fake time. */
-function planScript(clock: FakeClock, schedule: unknown): Step[] {
+function planScript(clock: FakeClock, schedule: unknown, proposal: unknown = PROPOSAL): Step[] {
   return [
     slow(clock, 2000, toolCall('get_profile')),
-    slow(clock, 2000, final(PROPOSAL)),
+    slow(clock, 2000, final(proposal)),
     slow(
       clock,
       2000,
@@ -173,12 +212,52 @@ describe('the agent command', () => {
     const plans = readLines(join(out, 'plans.jsonl'));
     expect(plans.map((p) => p.requestId)).toEqual(['r1', 'r2']);
     for (const p of plans) {
-      expect(p.stops).toEqual(VALID.stops);
+      expect(p.stops).toEqual(VALID.stops.map(evalStop));
+      expect(p.perPersonCost).toEqual({ m1: 85_000, m2: 85_000 });
       expect(p.valid).toBe(true);
       expect(p.violations).toEqual([]);
       expect(p.limitReached).toBeNull();
-      expect(p.cost).toMatchObject({ perPersonVnd: 85_000, groupVnd: 170_000 });
     }
+  });
+
+  it('names the one member of an individual budget "me" in perPersonCost', async () => {
+    const clock = new FakeClock();
+    const { out } = await run(
+      [{ id: 'solo', ...INDIVIDUAL_REQUEST }],
+      // One member, so each candidate has one score: a score for member_2 is refused.
+      planScript(clock, VALID, {
+        ...PROPOSAL,
+        candidates: PROPOSAL.candidates.map((c) => ({ ...c, scores: [scores[0]!] })),
+      }),
+      clock,
+    );
+
+    const [plan] = readLines(join(out, 'plans.jsonl'));
+    expect(plan!.perPersonCost).toEqual({ me: 85_000 });
+    expect(plan!.valid).toBe(true);
+  });
+
+  it('gives the model the members as member_n with their caps, the group total and their interests', async () => {
+    const clock = new FakeClock();
+    const { model } = await run([{ id: 'r1', ...GROUP_REQUEST }], planScript(clock, VALID), clock);
+
+    // get_profile's result goes back to the model in the next request.
+    const sent = JSON.stringify(model.requests);
+    expect(sent).toMatch(/member_1.*history.*food/);
+    expect(sent).toMatch(/300000/);
+    expect(sent).toMatch(/150000/);
+    expect(sent).toMatch(/1000000/);
+  });
+
+  it('writes perPersonCost of 0 for every member when there is no schedule', async () => {
+    const clock = new FakeClock();
+    const failing: Step = () => {
+      throw new Error('overloaded');
+    };
+    const { out } = await run([{ id: 'r1', ...GROUP_REQUEST }], [failing], clock);
+
+    const [plan] = readLines(join(out, 'plans.jsonl'));
+    expect(plan).toMatchObject({ stops: [], perPersonCost: { m1: 0, m2: 0 }, toolCalls: 0 });
   });
 
   it('accepts every proposed candidate at confirmation 1 and records them', async () => {
@@ -241,10 +320,24 @@ describe('the agent command', () => {
     expect(plan!.limitReached).toBe('repairs');
   });
 
+  it('applies the rain rule only inside the 7-day forecast window counted from asOf', async () => {
+    const clock = new FakeClock();
+    // asOf 2026-12-05: day 1 is the 5th, so the 12th is day 8, outside the window.
+    const { out } = await run(
+      [{ id: 'late', ...GROUP_REQUEST, asOf: '2026-12-05' }],
+      planScript(clock, IN_THE_RAIN),
+      clock,
+    );
+
+    const [plan] = readLines(join(out, 'plans.jsonl'));
+    expect(plan!.valid).toBe(true);
+    expect(plan!.violations).toEqual([]);
+  });
+
   it('takes the weather file from --weather when given', async () => {
     rmSync(join(data, 'weather.json'));
     const weather = join(dir, 'weather.ours.json');
-    writeFileSync(weather, readFileSync(new URL('./fixtures/weather.fixed.json', import.meta.url)));
+    writeJson(weather, evalWeather());
     const clock = new FakeClock();
     const model = new FakeModelClient(planScript(clock, VALID));
     const out = join(dir, 'out');
@@ -276,7 +369,7 @@ describe('the agent command', () => {
     const model = new FakeModelClient(planScript(clock, VALID));
     const requests = writeRequests([
       { id: 'r1', ...GROUP_REQUEST },
-      { id: 'r2', ...GROUP_REQUEST, start: '25:00' },
+      { id: 'r2', ...GROUP_REQUEST, hours: { from: '25:00', to: '22:00' } },
     ]);
 
     await expect(
@@ -332,13 +425,38 @@ describe('the agent command', () => {
     expect(readLines(join(out, 'tool-log.jsonl'))).toHaveLength(2);
   });
 
+  it('refuses a request line whose interests leave out a member', async () => {
+    const clock = new FakeClock();
+    const model = new FakeModelClient(planScript(clock, VALID));
+    const requests = writeRequests([{ id: 'r1', ...GROUP_REQUEST, interests: { m1: [] } }]);
+
+    await expect(
+      runAgentCommand({ data, requests, out: join(dir, 'out') }, { model, clock }),
+    ).rejects.toThrow(/line 1[\s\S]*m2/);
+    expect(model.callCount).toBe(0);
+  });
+
+  it('refuses a weather file in another format, naming the file', async () => {
+    writeJson(join(data, 'weather.json'), { rain: { [SAT]: Array(24).fill(0) } });
+    const clock = new FakeClock();
+    const model = new FakeModelClient(planScript(clock, VALID));
+
+    await expect(
+      runAgentCommand(
+        { data, requests: writeRequests([{ id: 'r1', ...GROUP_REQUEST }]), out: join(dir, 'out') },
+        { model, clock },
+      ),
+    ).rejects.toThrow(/weather/);
+    expect(model.callCount).toBe(0);
+  });
+
   it('never sends a member name or id to the model: request lines have none, members are member_n', async () => {
     const clock = new FakeClock();
     const { model } = await run([{ id: 'r1', ...GROUP_REQUEST }], planScript(clock, VALID), clock);
 
     const sent = JSON.stringify(model.requests);
     expect(sent).toContain('member_1');
-    expect(sent).not.toMatch(/r1_m|userId/);
+    expect(sent).not.toMatch(/r1_m|userId|"m1"|"m2"/);
     expect(existsSync(join(dir, 'out', 'plans.jsonl'))).toBe(true);
   });
 });

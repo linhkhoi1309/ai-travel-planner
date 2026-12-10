@@ -97,17 +97,19 @@ node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.js
 ## Agent command
 
 ```sh
-npm run agent -- --data data/ --requests <requests.jsonl> --out runs/<date>/ [--weather <file>]
+npm run agent -- --data data/ --requests travel-eval/dev-set/requests.jsonl --out runs/<date>/ [--weather <file>]
+node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.jsonl \
+  --plans runs/<date>/plans.jsonl --tools runs/<date>/tool-log.jsonl
 ```
 
-It plans every line of the requests file with the real model (the key is read from `.env`; it spends tokens) and writes `<out>/plans.jsonl`, one plan per request, and `<out>/tool-log.jsonl`, one line per tool call. It runs the same loop, tools, validator and limits as the web, with two differences:
+It plans every line of the requests file with the real model (the key is read from `.env`; it spends tokens) and writes `<out>/plans.jsonl`, one plan per request, and `<out>/tool-log.jsonl`, one line per tool call, with the arguments as the model sent them. Every file is in the format of [`travel-eval/README.md`](travel-eval/README.md): requests with `asOf`, `dates`, `hours`, `startingPoint`, an individual or group budget and interests by member id; plans with stops of `{date, place, start, end, items: [{item}]}` and `perPersonCost` by member id (`me`, `m1`, …). It runs the same loop, tools, validator and limits as the web, with two differences:
 
-- **The weather comes from a file,** `<data>/weather.json` or `--weather`, never the live forecast, so a run can be repeated. With no weather file the command stops instead of planning as if it were dry. The file gives the chance of rain (0–100) for each hour of each forecast date; a date it does not list is outside the forecast, where the rain rule does not apply.
+- **The weather comes from a file,** `<data>/weather.json` or `--weather`, never the live forecast, so a run can be repeated. With no weather file the command stops instead of planning as if it were dry. The file is in the travel-eval format (`{"days": {"YYYY-MM-DD": {"holiday", "rain": [24 values]}}}`); the rain rule applies only inside the 7-day window that counts the request's `asOf` as day 1.
 - **Confirmation 1 accepts every proposed candidate:** nothing is pinned or removed, and phase B starts at once.
 
-`toolCalls` in a plan line is the number of that request's lines in the tool log, written as each call happens, and `seconds` is the time the agent worked, from the loop's own counter. Every request line is checked before the first model call; members have no names or ids, only interests, an optional cap or amount and visited places. A failed model call is recorded on its plan line and the next request still runs. The formats are in [`src/eval/format.ts`](src/eval/format.ts): our reading of the brief until `travel-eval/` is published. Prompts and model calls go to `logs/runs/` (gitignored).
+`toolCalls` in a plan line is the number of that request's lines in the tool log, written as each call happens, and `seconds` is the time the agent worked, from the loop's own counter. `perPersonCost` comes from `compute_cost`, never from the model. Every request line is checked before the first model call; towards the model the members are `member_1`…`member_n`, never their ids. A failed model call is recorded on its plan line (with no stops and a cost of 0) and the next request still runs. The plan lines also carry our own fields (`valid`, `violations`, `candidates`, `usage`, …), which `eval.mjs` ignores. The formats are in [`src/eval/format.ts`](src/eval/format.ts). Prompts and model calls go to `logs/runs/` (gitignored).
 
-The committed run is [`runs/2026-12-08/`](runs/2026-12-08/), on our own requests and a made-up weather file in [`requests/`](requests/). `eval/` is kept for the published `travel-eval/` files, byte for byte.
+For now the agent plans only the first date of a request, and the validator does not yet check the travel time from `startingPoint`; both come in the next task. The run in [`runs/2026-12-08/`](runs/2026-12-08/) was made before the travel-eval formats were published, on our own requests in [`requests/`](requests/) (our earlier format) and the earlier data.
 
 ## Model and spending cap
 
