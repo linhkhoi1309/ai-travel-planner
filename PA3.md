@@ -26,7 +26,7 @@ The shared set **`atp-data-export`**, published by the product owners: 150 place
 
 ## 3. The agent command and the committed run
 
-- **Command:** ⏳ TO FILL (task 3.1, Khoi): `npm run agent -- --data data/ --requests <file> --out runs/<date>/`. It reads the weather from the data folder, not the live forecast.
+- **Command:** `npm run agent -- --data data/ --requests <file> --out runs/<date>/ [--weather <file>]` ([README, "Agent command"](README.md#agent-command)). It reads the weather from a file (`<data>/weather.json` or `--weather`), never the live forecast, and accepts every candidate at confirmation 1. `toolCalls` in each plan is its number of lines in `tool-log.jsonl`. ⏳ TO FILL (task 3.2): the file formats, if `travel-eval/` changes them.
 - **Committed run:** ⏳ TO FILL (task 3.2, Khoi): `runs/<date>/` with `plans.jsonl`, `tool-log.jsonl` and the `eval.mjs` report.
 - **Result reported by `eval.mjs`:** ⏳ TO FILL.
 - **Requests:** ⏳ TO FILL: the published dev set, or our own requests if it is not published (at least 5, including a group with different caps, a closed weekday and an outdoor place).
@@ -111,7 +111,7 @@ Each part's tests landed in a commit before its code, and no test was changed in
 | Drafts, confirmations and Save          | `fdb2105`, `681a4a1`, `19aee35` | task 2.5      |
 | Screens served by the API               | `f35eb1e`                       | task 2.6      |
 | Test accounts                           | `96ae740`                       | task 3.4      |
-| ⏳ TO FILL                              | the agent command (3.1)         |               |
+| The agent command                       | `32514cb`, `c3eb3a7`            | task 3.1      |
 
 ## 8. What we did not manage
 

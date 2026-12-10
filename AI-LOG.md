@@ -272,6 +272,14 @@ Kept: 15 tests committed first (7114143, red), then the code, with no test chang
 Changed: the stub token of contract Appendix A could not simply stay. On the deployment, `Bearer 2` would let anyone act as user 2. `createApp()` now seeds Appendix A and turns the stub on only when no database is passed in (the tests); `server.ts` passes the real database, so production has neither, and a test checks the stub gets 401 there. The contract says this in Appendix A, in its own commit with a changelog line (1fe280e); sections 1–4 did not change. The global `express.json()` is gone: every router mounts it on its own routes, so nothing parses a body in front of the spending-cap route by accident.
 Rejected: keeping the PA#2 in-memory `Store` for the spending-cap route beside the database until PA#4. Two stores would let a cap set through one route disagree with the group view and the agent's `PlanContext`, which read the database.
 
+## 2026-12-08 — the agent command (Khoi, task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: `npm run agent -- --data --requests --out`, before `travel-eval/` is published.
+Kept: 11 tests first (32514cb, red), with a fake model, a manual clock, a temporary data folder and `fetch` stubbed to fail, then the code. The command plans each request line with the same `propose`/`build` loop and limits as the web, accepting every candidate at confirmation 1. It appends to `tool-log.jsonl` as each tool call happens, and a plan's `toolCalls` is that request's line count, checked against the loop's counter before the plan line is written; `seconds` is the loop's own time. The weather comes from `<data>/weather.json` or `--weather`; with no file it stops before any model call rather than plan as if it were dry. Request lines are zod-checked first (no names or ids allowed), and an impossible date such as 2026-02-31 is refused. A failed model call is written on its plan line and the next request still runs. Every format is in `src/eval/format.ts`, so adapting to `travel-eval/` is a one-file change.
+Changed: the first test had the fake model send `compute_cost` whole schedule stops, which the tool's strict input refuses, so a correct command could not pass it. The fake model's input was fixed in a test-only commit (c3eb3a7) with no assertion changed, and that commit also repaired two accented characters a PowerShell edit had garbled. The command first imported a run-log helper that exists only on Bao's open #34 branch; it writes its own run log instead, so this PR does not depend on #34.
+Rejected: putting our weather file into `data/`, which holds the published files byte for byte; our own runs pass `--weather`. Also rejected: guessing `travel-eval/`'s field names. The formats are our reading of the brief, PA3.md says so, and they will be checked when the files arrive.
+
 ## 2026-12-08 — drafts, the two confirmations and Save (Bao, task 2.5)
 
 Tool: Claude Code (Claude Opus 5.5).
