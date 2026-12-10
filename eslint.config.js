@@ -4,7 +4,7 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules', 'data', 'travel-eval'] },
+  { ignores: ['dist', 'web/dist', 'coverage', 'node_modules', 'data', 'travel-eval'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
@@ -13,5 +13,9 @@ export default tseslint.config(
     rules: {
       'no-console': ['warn', { allow: ['warn', 'error'] }],
     },
+  },
+  {
+    files: ['web/src/**/*.{ts,tsx}'],
+    languageOptions: { globals: globals.browser },
   },
 );
