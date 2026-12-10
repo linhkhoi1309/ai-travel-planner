@@ -304,6 +304,14 @@ Kept: `railway.json` (build the screens, `npm start`, `/health`), `docs/DEPLOY.m
 Changed: the password of the test accounts is a Railway variable, not a constant in `src/`: it has to appear in `PA3.md` anyway, but a password literal in code is what gitleaks and reviewers look for, and the deployment can change it without a commit.
 Rejected: creating the Railway project, paying for it or setting its variables from here. That is the user's account and money; the steps are in `docs/DEPLOY.md`.
 
+## 2026-12-08 — the committed run (Khoi, task 3.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: task 3.2 without `eval.mjs`, which the course has not published.
+Kept: six requests of our own in `requests/our-requests.jsonl`, covering what the plan asks for: a group of four with different caps, museums and galleries on a Monday (seven places close then, checked in `places.json`), open-air places on a rainy Sunday, one person with an amount, an evening with caps down to 120,000, and members who have visited the best-known places. The weather file `requests/weather.ours.json` is made up and says so, with a rainy afternoon on 2026-12-13. One real run: 6 of 6 plans valid, no limit and no repair round, $0.037416 in all, $0.006236 per plan. The run was rechecked outside the agent: the validator passes every plan again with the same data and weather, every `toolCalls` equals its lines in the tool log, the Monday plan avoids the closed places, the rainy-day plan leaves 12:30–17:25 free of outdoor stops, and no visited place appears. Committed in `runs/2026-12-08/` with a README giving the command and the sha256 of every input and output.
+Changed: the plan put our requests in `eval/`, but `eval/` is prettier-ignored and kept byte for byte for the published files, so ours are in `requests/`.
+Rejected: calling the hand check an eval result. PA3.md says `eval.mjs` was not run and keeps a `TO FILL` for its report or for the sentence saying it was never published. Also not hidden: several valid plans end hours before the requested end or have no meal for a "food" member; the run README lists this as prompt work for PA#4.
+
 ## 2026-12-09 — malformed cookie answered 500 (Bao, review on #27)
 
 Tool: Claude Code (Claude Opus 5.5).

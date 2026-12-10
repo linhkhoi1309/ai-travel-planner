@@ -85,6 +85,8 @@ It plans every line of the requests file with the real model (the key is read fr
 
 `toolCalls` in a plan line is the number of that request's lines in the tool log, written as each call happens, and `seconds` is the time the agent worked, from the loop's own counter. Every request line is checked before the first model call; members have no names or ids, only interests, an optional cap or amount and visited places. A failed model call is recorded on its plan line and the next request still runs. The formats are in [`src/eval/format.ts`](src/eval/format.ts): our reading of the brief until `travel-eval/` is published. Prompts and model calls go to `logs/runs/` (gitignored).
 
+The committed run is [`runs/2026-12-08/`](runs/2026-12-08/), on our own requests and a made-up weather file in [`requests/`](requests/). `eval/` is kept for the published `travel-eval/` files, byte for byte.
+
 ## Model and spending cap
 
 |                           |                                                                                                                                                                                                                                                                         |
