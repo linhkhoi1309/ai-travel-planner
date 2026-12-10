@@ -280,6 +280,30 @@ Kept: 11 tests first (32514cb, red), with a fake model, a manual clock, a tempor
 Changed: the first test had the fake model send `compute_cost` whole schedule stops, which the tool's strict input refuses, so a correct command could not pass it. The fake model's input was fixed in a test-only commit (c3eb3a7) with no assertion changed, and that commit also repaired two accented characters a PowerShell edit had garbled. The command first imported a run-log helper that exists only on Bao's open #34 branch; it writes its own run log instead, so this PR does not depend on #34.
 Rejected: putting our weather file into `data/`, which holds the published files byte for byte; our own runs pass `--weather`. Also rejected: guessing `travel-eval/`'s field names. The formats are our reading of the brief, PA3.md says so, and they will be checked when the files arrive.
 
+## 2026-12-08 — drafts, the two confirmations and Save (Bao, task 2.5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the draft routes (propose, confirm-places, build, GET/PATCH, save) and the group's saved plans, wired to Khoi's loop, tests first.
+Kept: 24 tests committed first (fdb2105, red), then the code, with no test changed. Every draft route answers anyone but the owner with the same `404 draft-not-found` as an unknown draft, and `/v1/groups/:id/plans` lists only saved plans, so a second member sees nothing before Save through direct requests (rubric criterion 3). Build before confirmation 1 is 409. Save parses the stored schedule with the schema again, then runs V1–V5 with the caps as they are **now**: a cap lowered after the build makes Save answer 422 `V4_SPENDING`. Each rule has a direct-request test (invented place, invented item, short gap, member over the lowest cap, closed place after a hand edit, outdoor stop at 80% rain). `plans.draft_id` is unique, so Save twice returns the same `planId`.
+Changed: `createApp()` gets no model unless one is passed in; only `server.ts` calls `createModelClient()`. Defaulting to the real client would make `npm test` call Anthropic on any machine whose shell has `ANTHROPIC_API_KEY` set (CLAUDE.md, Never). The user's free-text note goes into the prompt (my review note on #25), so it now loses every email and every member's name (the whole name and each part become `member_n`); a test sends a note with a name and an email and checks neither reaches the fake model's requests nor the run log. The first local smoke test of `server.ts` hung because a `node -e` in the same command waited on stdin; the server was re-run in the background and checked with `curl`: search, register, group, 503 without a key, 401 for `Bearer 1`.
+Rejected: letting a hand edit (`PATCH`) bring back a place the user removed at confirmation 1; it is 400, so "a removed place is not in the schedule" holds after review too. Also rejected: saving the best draft of a run that hit a limit without the validator; Save treats it like any other schedule. After #32 merged, my own Open-Meteo fetch, which fell back to "no forecast" (V5 off) when the API failed, was dropped for Khoi's provider: with no forecast, the agent routes and Save answer 503 `weather-unavailable` instead of planning or saving as if the day were dry (test 681a4a1 first).
+
+## 2026-12-08 — the web screens (Bao, task 2.6)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the screens of the plan (sign in, search, place detail, groups and invites, my cap, the plan wizard with both confirmations and Save) in Vite + React, served by the API.
+Kept: one origin for the screens and the API, so the session stays an httpOnly cookie and the browser never holds a token or a key; the built bundle was searched for `sk-ant`, `ANTHROPIC` and `api.anthropic` and has none. The wizard shows the red banner when `limitReached` is set, the spending per person from `compute_cost` (never a figure from the model), and the validator's violations after a 422. The cap form only ever sends the signed-in member's own id; the API refuses any other. Tests first for the server side (f35eb1e): built files and `index.html` for app paths, an unknown `/v1` path stays a 404 problem, `nosniff` and `DENY` framing.
+Changed: the `index.html` fallback is mounted after a `/v1` catch-all, so a typo in an API path never answers 200 with the page. `tsc` did not know `import './style.css'` until `web/src/vite-env.d.ts` referenced `vite/client`.
+Rejected: any `VITE_` variable for the model, and calling the model from the browser. Not done yet: a click-through in a browser. Two Chrome browsers were connected and picking one needed the user, so the screens were checked by serving the build and requesting each app path and the bundle; the click-through is in the deployment checklist (task 3.4).
+
+## 2026-12-08 — deployment preparation and PA3.md (Bao, task 3.4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: what the Railway service needs (build, start, health check, variables), the four test accounts of PA3.md, a checklist to run on the URL, and my sections of `PA3.md`.
+Kept: `railway.json` (build the screens, `npm start`, `/health`), `docs/DEPLOY.md` with the variables (SQLite on a volume at `/data`) and the curl checks, and `seedDemo()` (test 96ae740 first): four members of one group with different low caps, created once at boot when `DEMO_PASSWORD` is set, so a restart keeps what testers changed. `PA3.md` now describes the confirmations, Save and the 422/404/503 answers as built, with links to the code and the tests.
+Changed: the password of the test accounts is a Railway variable, not a constant in `src/`: it has to appear in `PA3.md` anyway, but a password literal in code is what gitleaks and reviewers look for, and the deployment can change it without a commit.
+Rejected: creating the Railway project, paying for it or setting its variables from here. That is the user's account and money; the steps are in `docs/DEPLOY.md`.
+
 ## 2026-12-08 — the committed run (Khoi, task 3.2)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -295,6 +319,22 @@ Asked for: the fix Khoi's review asked for: `Cookie: atp_session=%E0%A4%A` made 
 Kept: a failing test committed first (226671a, 500 instead of 401), then the code, with no test changed. `tokenFrom` no longer runs `decodeURIComponent` on the cookie: our tokens are hex, so there is nothing to decode, and a junk value now finds no session and gets 401 `unauthenticated`.
 Changed: nothing else in the review's suggestion; a try/catch around the decode would also have worked, but dropping the decode removes the throw altogether.
 Rejected: nothing.
+
+## 2026-12-09 — a failed model call answered 500 (Bao, review on #34)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the fix Khoi's review asked for: a model error (the $5 key cap spent, an overloaded API, a network error) made propose and build answer 500, and propose left a `proposed` draft with no proposal that confirm then refused with 409 `no-proposal`. Test first.
+Kept: two failing tests committed first (e48a1f8, 500 instead of 503), then the code, with no test changed. Propose and build catch an error from the agent and answer 503 `agent-unavailable`. Propose deletes the draft it had just inserted; build leaves the draft `confirmed`, so a second Build works once the model is back. The server logs the error message only.
+Changed: build also stores the budget the loop had counted before the error, so a retry does not get back the tool calls already spent (both phases share 12). The time of the failed call is not counted, because the loop adds time only when it stops normally.
+Rejected: marking the propose draft `failed` instead of deleting it. That would need a new status that every route and the web screens would have to handle, for a draft with nothing in it.
+
+## 2026-12-10 — the rest of Khoi's review on #34, #35 and #36 (Bao)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the open points of the three reviews: a per-user limit on the agent (the demo accounts are public), `2026-02-31` accepted as a date, `redactNote` turning "an" / "do" into member refs, no test for 503 on viewing a draft and on Save, CI never running `npm run build`, and two wrong lines in `DEPLOY.md` / `PA3.md`. Test first.
+Kept: failing tests committed first (19aee35), then the code (185d2d2), with no test changed. Each user may run one agent phase at a time and start 20 proposes in a sliding hour; past that, `429 too-many-requests`, the hourly one with `Retry-After`. A propose refused for its body does not count. A date must format back to itself. A name part of 1–2 letters is replaced only where it is written as in the name ("An is vegetarian" → `member_1 is vegetarian`, "an outdoor café" stays). CI runs `npm run build` after the tests, and README, CI and CLAUDE.md list the same commands. `DEPLOY.md` expects `{"plans":[]}` and says a changed `DEMO_PASSWORD` needs a fresh database.
+Changed: the review suggested matching parts of at least 3 letters only. That would send a two-letter given name such as "An" to the model, so short parts are matched case-sensitively instead.
+Rejected: a `Content-Security-Policy` header on deadline day (review on #35, marked minor): a wrong policy would break the screens on the deployment with no time to notice. Noted for PA#4. The limits are in memory, per process: enough for one Railway instance, not for several.
 
 ## 2026-12-10 — published data and the travel-eval formats (Khoi, criterion 5)
 
