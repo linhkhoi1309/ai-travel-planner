@@ -52,7 +52,12 @@ export function checkOpeningHours(stops: Stop[], ctx: PlanContext): Violation[] 
   return out;
 }
 
-/** V3: between two stops on the same day, the gap is at least the motorbike time, in the direction travelled. */
+/**
+ * V3: between two stops on the same day, the gap is at least the motorbike
+ * time, in the direction travelled. With a starting point, each day's first
+ * stop also leaves the travel time from it after the start of the day; a first
+ * stop before that start is outside the request, which the agent checks.
+ */
 export function checkTravelTime(stops: Stop[], ctx: PlanContext): Violation[] {
   const out: Violation[] = [];
   const order = stops
@@ -60,6 +65,21 @@ export function checkTravelTime(stops: Stop[], ctx: PlanContext): Violation[] {
     .sort(
       (a, b) => a.s.date.localeCompare(b.s.date) || toMinutes(a.s.start) - toMinutes(b.s.start),
     );
+  const start = ctx.start;
+  if (start) {
+    order.forEach(({ s, i }, k) => {
+      if (k > 0 && order[k - 1]!.s.date === s.date) return;
+      const gap = toMinutes(s.start) - toMinutes(start.from);
+      const travel = ctx.data.travelMinutes(start.placeId, s.place_id);
+      if (gap >= 0 && travel !== undefined && gap < travel) {
+        out.push({
+          rule: 'V3_TRAVEL_TIME',
+          stop: i,
+          detail: `the day starts at ${start.placeId} at ${start.from}; ${start.placeId} → ${s.place_id} takes ${travel} min by motorbike, so ${s.place_id} cannot start before ${travel} min after ${start.from}`,
+        });
+      }
+    });
+  }
   for (let k = 1; k < order.length; k++) {
     const prev = order[k - 1]!;
     const next = order[k]!;

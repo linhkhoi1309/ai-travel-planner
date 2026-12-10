@@ -184,6 +184,43 @@ describe('V3_TRAVEL_TIME: the motorbike time fits each gap', () => {
     ).toEqual(['V3_TRAVEL_TIME']);
   });
 
+  describe('from the starting point (agent command: each day starts there at hours.from)', () => {
+    // f05 → f01 takes 8 minutes, f05 → f02 takes 9.
+    const fromF05 = () => ({ ...ctx(), start: { placeId: 'f05', from: '08:00' } });
+
+    it('refuses a first stop that starts before the travel time from the starting point', () => {
+      const result = check([stop('f01', '08:05', '09:00', ['f01-m1'])], fromF05());
+
+      expect(result.violations).toEqual([
+        expect.objectContaining({
+          rule: 'V3_TRAVEL_TIME',
+          stop: 0,
+          detail: expect.stringContaining('f05'),
+        }),
+      ]);
+    });
+
+    it('accepts a first stop exactly the travel time after hours.from', () => {
+      expect(rules([stop('f01', '08:08', '09:00', ['f01-m1'])], fromF05())).toEqual([]);
+    });
+
+    it('starts every day again from the starting point', () => {
+      expect(
+        check(
+          [
+            stop('f01', '08:08', '09:00', ['f01-m1']),
+            stop('f02', '08:05', '09:00', ['f02-m1'], SUN),
+          ],
+          fromF05(),
+        ).violations.map((v) => [v.rule, v.stop]),
+      ).toEqual([['V3_TRAVEL_TIME', 1]]);
+    });
+
+    it('leaves a first stop before hours.from to the request check, not V3', () => {
+      expect(rules([stop('f01', '07:30', '09:00', ['f01-m1'])], fromF05())).toEqual([]);
+    });
+  });
+
   it('does not check travel between stops on different days', () => {
     expect(
       rules([

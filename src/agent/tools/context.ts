@@ -3,7 +3,7 @@
 // the model's arguments. Names, emails and user ids stay here; the model only
 // ever sees member_1…member_n.
 import type { Place, PlaceData, Weekday } from '../../data/types.js';
-import type { PlanContext, WeatherSource } from '../../plan/context.js';
+import type { DayStart, PlanContext, WeatherSource } from '../../plan/context.js';
 
 export interface SessionMember {
   userId: string;
@@ -39,6 +39,8 @@ export interface ToolContext {
   data: PlaceData;
   weather: WeatherSource;
   searchPlaces: PlaceSearch;
+  /** Where and when each day starts, when the request names a starting point (agent command). */
+  start?: DayStart | undefined;
 }
 
 /** member_1…member_n, in the order of `members`. */
@@ -71,5 +73,6 @@ export function toPlanContext(ctx: ToolContext): PlanContext {
     })),
     groupTotalVnd: ctx.groupTotalVnd,
     weather: ctx.weather,
+    ...(ctx.start ? { start: ctx.start } : {}),
   };
 }

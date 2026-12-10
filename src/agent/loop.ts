@@ -5,6 +5,7 @@
 // returns the best draft so far, which stays private and still goes through
 // Save and the validator.
 import { computeCost, perPersonLimitVnd, type CostBreakdown } from '../cost.js';
+import { toMinutes } from '../data/hours.js';
 import { validatePlan, type ValidationResult } from '../validator/index.js';
 import type { ChatMessage, Clock, ModelClient } from './model.js';
 import {
@@ -13,6 +14,7 @@ import {
   buildMessage,
   proposeMessage,
   repairMessage,
+  requestDates,
   type BudgetLeft,
   type PlanRequest,
 } from './prompts.js';
@@ -151,7 +153,7 @@ export function build(
     ctx,
     deps,
     budget,
-    check: (text) => checkSchedule(text, ctx, input.pinned, input.removed),
+    check: (text) => checkSchedule(text, ctx, input.request, input.pinned, input.removed),
   });
 }
 
@@ -308,9 +310,35 @@ function checkProposal(text: string, ctx: ToolContext): Checked<Proposal> {
     : { ok: false, problems, draft: parsed.data };
 }
 
+/** Every stop on a requested date and inside the requested hours, and every requested date with a stop. */
+function requestProblems(stops: Schedule['stops'], request: PlanRequest): string[] {
+  const dates = requestDates(request);
+  const from = toMinutes(request.start);
+  const to = toMinutes(request.end);
+  const problems: string[] = [];
+  stops.forEach((s, i) => {
+    if (!dates.includes(s.date)) {
+      problems.push(
+        `stop ${i} (${s.place_id}) is on ${s.date}, which was not requested; the dates are ${dates.join(', ')}`,
+      );
+    } else if (toMinutes(s.start) < from || toMinutes(s.end) > to) {
+      problems.push(
+        `stop ${i} (${s.place_id}, ${s.start}–${s.end}) is outside the requested hours ${request.start}–${request.end}`,
+      );
+    }
+  });
+  for (const date of dates) {
+    if (!stops.some((s) => s.date === date)) {
+      problems.push(`${date} has no stop; every requested date needs at least one`);
+    }
+  }
+  return problems;
+}
+
 function checkSchedule(
   text: string,
   ctx: ToolContext,
+  request: PlanRequest,
   pinned: string[],
   removed: string[],
 ): Checked<BuiltPlan> {
@@ -338,6 +366,7 @@ function checkSchedule(
     ...pinned
       .filter((id) => !present.has(id))
       .map((id) => `pinned place ${id} is missing; the user asked for it`),
+    ...requestProblems(stops, request),
     ...validation.violations.map(
       (v) => `${v.rule}${v.stop === null ? '' : ` (stop ${v.stop})`}: ${v.detail}`,
     ),
