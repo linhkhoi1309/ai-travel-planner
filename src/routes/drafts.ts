@@ -43,7 +43,12 @@ export interface AgentOptions {
   clock?: Clock | undefined;
   /** Every prompt, tool call, repair and limit of a run (logs/runs/<runId>.jsonl on the server). */
   onRunLog?: ((record: RunLogRecord) => void) | undefined;
+  /** Proposes one user may start in a sliding hour (default 20); the next is 429. */
+  proposesPerHour?: number | undefined;
 }
+
+const DEFAULT_PROPOSES_PER_HOUR = 20;
+const HOUR_MS = 60 * 60_000;
 
 export interface DraftsDeps {
   db: Db;
@@ -59,7 +64,11 @@ const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM, 00:0
 const IsoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD')
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a calendar date');
+  // Date.parse rolls 2026-02-31 over to March 3; a real date formats back to itself.
+  .refine((d) => {
+    const t = Date.parse(`${d}T00:00:00Z`);
+    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+  }, 'not a calendar date');
 
 const ProposeBody = z
   .object({
@@ -103,6 +112,29 @@ export function draftsRouter(deps: DraftsDeps): Router {
   const json = express.json({ limit: '50kb' });
   /** Drafts with an agent phase running: a second build at once would spend the budget twice. */
   const running = new Set<string>();
+  /** Users with an agent phase running: one at a time each, so the public demo accounts cannot fan out. */
+  const busyUsers = new Set<number>();
+  /** Start times (ms) of each user's proposes in the last hour. */
+  const proposeTimes = new Map<number, number[]>();
+
+  const tooMany = (res: Response, detail: string, retryAfterSeconds?: number) => {
+    if (retryAfterSeconds !== undefined) res.set('Retry-After', String(retryAfterSeconds));
+    sendProblem(res, 'too-many-requests', detail);
+  };
+
+  /** Seconds until the user may propose again, or 0 if they may now (and then counts this one). */
+  const takeProposeSlot = (userId: number): number => {
+    const limit = agent?.proposesPerHour ?? DEFAULT_PROPOSES_PER_HOUR;
+    const t = now().getTime();
+    const recent = (proposeTimes.get(userId) ?? []).filter((at) => at > t - HOUR_MS);
+    if (recent.length >= limit) {
+      proposeTimes.set(userId, recent);
+      return Math.max(1, Math.ceil((recent[0]! + HOUR_MS - t) / 1000));
+    }
+    recent.push(t);
+    proposeTimes.set(userId, recent);
+    return 0;
+  };
 
   const notFound = (res: Response) =>
     sendProblem(res, 'draft-not-found', 'No draft with this id is visible to you.');
@@ -231,12 +263,36 @@ export function draftsRouter(deps: DraftsDeps): Router {
       sendProblem(res, 'agent-unavailable', 'The planning agent is not configured on this server.');
       return;
     }
+    if (busyUsers.has(me)) {
+      tooMany(res, 'The agent is already working for you; wait for it to finish.');
+      return;
+    }
+    const wait = takeProposeSlot(me);
+    if (wait > 0) {
+      tooMany(res, 'Too many plans started in the last hour; try again later.', wait);
+      return;
+    }
+    busyUsers.add(me);
+    try {
+      await proposeFor(parsed.data, groupId, me, res);
+    } finally {
+      busyUsers.delete(me);
+    }
+  });
+
+  /** Phase A for a request that passed every check above. */
+  const proposeFor = async (
+    input: z.infer<typeof ProposeBody>,
+    groupId: number,
+    me: number,
+    res: Response,
+  ) => {
     const ctx = await contextFor(groupId, me);
-    const note = parsed.data.note?.trim();
+    const note = input.note?.trim();
     const request: PlanRequest = {
-      date: parsed.data.date,
-      start: parsed.data.start,
-      end: parsed.data.end,
+      date: input.date,
+      start: input.start,
+      end: input.end,
       ...(note
         ? {
             note: redactNote(
@@ -280,7 +336,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
       running.delete(id);
     }
     res.status(201).json(view(reload(id), ctx));
-  });
+  };
 
   router.post('/v1/drafts/:id/confirm-places', auth, json, async (req, res) => {
     const me = currentUser(res).id;
@@ -348,10 +404,15 @@ export function draftsRouter(deps: DraftsDeps): Router {
       sendProblem(res, 'agent-busy', 'The agent is already working on this draft.');
       return;
     }
-    const ctx = await contextFor(row.group_id, me);
+    if (busyUsers.has(me)) {
+      tooMany(res, 'The agent is already working for you; wait for it to finish.');
+      return;
+    }
+    busyUsers.add(me);
     running.add(row.id);
     const budget = JSON.parse(row.budget) as Budget;
     try {
+      const ctx = await contextFor(row.group_id, me);
       let out;
       try {
         out = await build(
@@ -388,10 +449,11 @@ export function draftsRouter(deps: DraftsDeps): Router {
         now().toISOString(),
         row.id,
       );
+      res.json(view(reload(row.id), ctx));
     } finally {
       running.delete(row.id);
+      busyUsers.delete(me);
     }
-    res.json(view(reload(row.id), ctx));
   });
 
   router.get('/v1/drafts/:id', auth, async (req, res) => {
