@@ -20,7 +20,7 @@ AI Travel Planner, CSC13114, class 23KTPM1. Team: Nguyen Hoang Gia Bao (23127157
 
 ## 2. The place data
 
-The shared set **`atp-data-export`**, published by the product owners: 150 places checked on 24/11/2026 (`places.json` dated 03/12/2026), 602 menu items and the motorbike travel-time matrix. It is in [`data/`](data/), byte for byte as published, with each file's sha256 in [README](README.md#place-data). The data is never sent to the model as a list: the model reaches it only through the seven tools.
+The product owners' shared data, **[DuyITLOR/ai-travel-planner `data/`](https://github.com/DuyITLOR/ai-travel-planner/tree/main/data) at commit `50d277c`** (December 9, 2026; places checked on 24/11/2026): 150 places, 602 menu items and the motorbike travel-time matrix, the version the dev set names. It is in [`data/`](data/), byte for byte as published, with each file's sha256 in [README](README.md#place-data), together with the dev set's frozen `weather.json`. `node travel-eval/eval.mjs --data data --check-data` passes on it (150 of 150 places can be candidates). The data is never sent to the model as a list: the model reaches it only through the seven tools.
 
 ## 3. The agent command and the committed run
 

@@ -6,13 +6,13 @@ One real run of the agent command (task 3.2) on six requests of our own, because
 npm run agent -- --data data/ --requests requests/our-requests.jsonl --weather requests/weather.ours.json --out runs/2026-12-08/
 ```
 
-| Input / output                                                     | sha256                                                             |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| [`requests/our-requests.jsonl`](../../requests/our-requests.jsonl) | `d50b29799aa53151f6e46a3e8b5a36f48f24eb6f6f22e07c91d18ff3cbf3203e` |
-| [`requests/weather.ours.json`](../../requests/weather.ours.json)   | `851ebc0278fe266f051b9be3cc701f5592f6888332435a18e44c3d33e127c9ef` |
-| `data/` (the published `atp-data-export`)                          | as in the [root README](../../README.md#place-data)                |
-| [`plans.jsonl`](plans.jsonl) (6 lines, one per request)            | `970170e6c6d5d2e57fb82446a73c1b338a678e216abf55a3728b00fd21b28df1` |
-| [`tool-log.jsonl`](tool-log.jsonl) (42 lines, one per tool call)   | `29b96d0faabe605112e947ab67fe50c1a7bede8b0de59c88ab7f4531556270af` |
+| Input / output                                                     | sha256                                                                                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| [`requests/our-requests.jsonl`](../../requests/our-requests.jsonl) | `d50b29799aa53151f6e46a3e8b5a36f48f24eb6f6f22e07c91d18ff3cbf3203e`                                                 |
+| [`requests/weather.ours.json`](../../requests/weather.ours.json)   | `851ebc0278fe266f051b9be3cc701f5592f6888332435a18e44c3d33e127c9ef`                                                 |
+| `data/` (the earlier `atp-data-export`, replaced on Dec 10)        | `places.json` `b2ef9a68…`, `menu_items.json` `39614f40…`, `travel_time_matrix.json` `9a00dd2c…` (commit `c5ec4a5`) |
+| [`plans.jsonl`](plans.jsonl) (6 lines, one per request)            | `970170e6c6d5d2e57fb82446a73c1b338a678e216abf55a3728b00fd21b28df1`                                                 |
+| [`tool-log.jsonl`](tool-log.jsonl) (42 lines, one per tool call)   | `29b96d0faabe605112e947ab67fe50c1a7bede8b0de59c88ab7f4531556270af`                                                 |
 
 Model `claude-haiku-5-5`. The weather file is made up for this run, not a real forecast: 2026-12-13 has a rainy afternoon (above 60% from 13:00 to 16:59), so the rain rule is exercised.
 

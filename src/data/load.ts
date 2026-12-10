@@ -1,4 +1,4 @@
-// Loads the shared place data (data/, atp-data-export) once, into the maps of
+// Loads the shared place data (data/, the product owners' data at 50d277c) once, into the maps of
 // PlaceData. The files are read as published and never changed (README, "Place data").
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
