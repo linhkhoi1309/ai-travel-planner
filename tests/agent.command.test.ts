@@ -475,6 +475,24 @@ describe('the agent command', () => {
     expect(readLines(join(out, 'tool-log.jsonl'))).toHaveLength(12);
   });
 
+  it('counts the time of a model call that fails in the plan’s seconds', async () => {
+    const clock = new FakeClock();
+    const failsAfter3s: Step = () => {
+      clock.advance(3000);
+      throw new Error('overloaded');
+    };
+    const { out } = await run(
+      [{ id: 'fails', ...GROUP_REQUEST }],
+      [slow(clock, 2000, toolCall('get_profile', { member: 'all' })), failsAfter3s],
+      clock,
+    );
+
+    const [plan] = readLines(join(out, 'plans.jsonl'));
+    expect(String(plan!.error)).toMatch(/overloaded/);
+    // 2 s for the first call and 3 s for the one that failed.
+    expect(plan!.seconds).toBe(5);
+  });
+
   it('records a failed model call on its plan line and goes on with the next request', async () => {
     const clock = new FakeClock();
     const steps = planScript(clock, VALID);

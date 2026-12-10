@@ -234,6 +234,8 @@ async function converse<T>(
       turn = await model.complete({ system, messages: [...messages], tools, signal: abort.signal });
     } catch (err) {
       if (abort.signal.aborted) return stop('time');
+      // The time spent so far still counts: the plan line reports it, and a retry has less left.
+      budget.ms += elapsed();
       throw err;
     } finally {
       cancel();

@@ -7,7 +7,7 @@ AI Travel Planner (CSC13114, 23KTPM1), team Khoi + Bao. PA#3 (due 2026-12-10 22:
 - TypeScript (strict, `noUncheckedIndexedAccess`), Node 22, ESM (`"type": "module"`, relative imports end in `.js`).
 - Express 5, `zod` for every schema, SQLite through `node:sqlite` (`src/db.ts`, Node 22.13+). Sign-in with email + password; the session is an httpOnly cookie or the same token as `Bearer`.
 - Model: Anthropic `claude-haiku-5-5` (Haiku 5.5) through `@anthropic-ai/sdk`, behind a `ModelClient` interface; tests use a fake client.
-- Shared data in `data/` and `eval/`, published files kept byte for byte (`.gitattributes`, `.prettierignore`).
+- Shared data in `data/` (the product owners' `data/` at `50d277c`, plus the dev set's `weather.json`) and the lecturer's eval in `travel-eval/`, published files kept byte for byte (`.gitattributes`, `.prettierignore`, eslint ignores). Committed agent runs go in `runs/<date>/` with their `eval.mjs` report.
 - Vitest + Supertest, ESLint (typescript-eslint), Prettier, `tsc --noEmit`. GitHub Actions, job `checks`. Deployed on Railway.
 
 ## Commands
@@ -46,7 +46,7 @@ CI runs the audit and the four checks, in this order, as separate steps (after a
 - Never let a draft reach other members before Save: draft endpoints answer 404 to anyone but the owner, and Save always runs the validator, also after a limit warning.
 - Never enforce the limits (2 repair rounds, 12 tool calls, 90 s) only in a prompt; they live in the agent loop, each with a fake-model test.
 - Never write `toolCalls` or `seconds` in `plans.jsonl` from anything but the counter that writes `tool-log.jsonl`.
-- Never edit a test, `eval/eval.mjs`, the files in `data/` or a validator rule to make a check pass. Never loosen a test in the commit that turns it green, and never change `tests/` and `src/` in the same commit to turn a check green.
+- Never edit a test, `travel-eval/` (`eval.mjs`, the dev set), the files in `data/` or a validator rule to make a check pass. Never loosen a test in the commit that turns it green, and never change `tests/` and `src/` in the same commit to turn a check green.
 - Never add `|| true` or `continue-on-error` to CI. A check that cannot fail proves nothing.
 - Never push to `main`, force-push, or rebase shared history. Never `gh pr merge --admin` past a red or unreviewed PR (AI-LOG 2026-11-18, Day 2).
 - Never commit `.env` or the course files (rubric, brief, templates, IA#3 `CONTRACT.md`); keep them outside the repo folder, or Prettier checks them locally (AI-LOG 2026-11-18, Bao).
