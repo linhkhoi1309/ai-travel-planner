@@ -180,10 +180,20 @@ export async function runAgentCommand(
   const plans: PlanLine[] = [];
 
   for (const req of requests) {
-    const ctx = toolContext(req, data, weatherFor(weatherFile, req.asOf));
+    const ctx: ToolContext = {
+      ...toolContext(req, data, weatherFor(weatherFile, req.asOf)),
+      // Each day starts at startingPoint at hours.from, so V3 checks each day's first stop.
+      start: { placeId: req.startingPoint, from: req.hours.from },
+    };
     const ids = memberIds(req);
-    // One day for now: the first requested date.
-    const request: PlanRequest = { date: req.dates[0]!, start: req.hours.from, end: req.hours.to };
+    // Every date in one run: one budget of tool calls, time and money for the whole request.
+    const request: PlanRequest = {
+      date: req.dates[0]!,
+      dates: req.dates,
+      start: req.hours.from,
+      end: req.hours.to,
+      startingPoint: req.startingPoint,
+    };
     const budget = newBudget();
     // The tool log is written as each call happens, and this count is what toolCalls reports.
     let toolLines = 0;

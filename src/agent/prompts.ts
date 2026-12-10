@@ -10,12 +10,32 @@ export interface BudgetLeft {
   seconds_left: number;
 }
 
-/** What the user asks for: one day, a time window, and an optional note. */
+/** What the user asks for: one day (or several), a time window for each, and an optional note. */
 export interface PlanRequest {
+  /** The first (or only) date. */
   date: string;
+  /** Every requested date, when there are several (agent command); the window applies to each. */
+  dates?: string[] | undefined;
   start: string;
   end: string;
+  /** The place each day starts from, at `start` (agent command). */
+  startingPoint?: string | undefined;
   note?: string | undefined;
+}
+
+/** Every requested date, in order. */
+export function requestDates(request: PlanRequest): string[] {
+  return request.dates && request.dates.length > 0 ? request.dates : [request.date];
+}
+
+/** The days and window as the model sees them: `date` for one day, `dates` for several. */
+function when(request: PlanRequest) {
+  const dates = requestDates(request);
+  return {
+    ...(dates.length === 1 ? { date: dates[0] } : { dates }),
+    window: { start: request.start, end: request.end },
+    ...(request.startingPoint ? { starting_point: request.startingPoint } : {}),
+  };
 }
 
 const COMMON = `You plan a day out in Ho Chi Minh City for a group whose members are called member_1, member_2 and so on.
@@ -29,14 +49,18 @@ export const SYSTEM_PROPOSE = `${COMMON}
 Phase A, propose. Call get_profile, then search_places once or twice (interests is a list: put every member's interests in one search). Do not fetch menus yet; leave at least 4 tool calls for phase B.
 Answer {"candidates": [...], "frame": [...]}:
 - candidates: 8 to 12 different places, each {"place_id", "scores": [{"member": "member_n", "score": 0-10}] with one score per member, "reason": one sentence based on the tool data}.
-- frame: the shape of the day, [{"slot": "morning" | "noon" | "afternoon" | "evening", "place_ids": [...]}].`;
+- frame: the shape of the day, [{"slot": "morning" | "noon" | "afternoon" | "evening", "place_ids": [...]}].
+When dates lists several days, the candidates serve all of them: pick places open on those weekdays inside the window.`;
 
 export const SYSTEM_BUILD = `${COMMON}
 
 Phase B, build. The user has confirmed the candidates: every pinned place must be in the schedule, no removed place may be.
 The members' interests and limits are given below, so you do not need get_profile. Call get_menu once with place_ids for every place you plan to use, then get_travel_time once with ids, and get_weather if a stop is outdoors. compute_cost and validate_plan are optional: your answer is validated anyway and every violation is sent back to you.
 Answer {"stops": [{"date": "YYYY-MM-DD", "place_id", "start": "HH:MM", "end": "HH:MM", "item_ids": [...]}]}:
-- 4 to 6 stops are enough; the plan need not fill the whole window;
+- when dates lists several days, plan every one of them: each date needs its own stops, and the money limits cover all days together;
+- every stop is on a requested date and inside the window;
+- 4 to 6 stops a day are enough; the plan need not fill the whole window;
+- when starting_point is given, each day starts there at window.start: put it in the ids of get_travel_time, and leave its travel time before the first stop of each day;
 - each stop fits inside one opening period of its place on that date, ending at least 5 minutes before it closes;
 - the gap between two stops is the motorbike time plus at least 5 minutes;
 - item_ids are what ONE member buys at that stop, from the place's menu (a ticket is an item); every member buys the same, so never repeat an item per member;
@@ -50,8 +74,7 @@ export function proposeMessage(
 ): string {
   return JSON.stringify({
     task: 'propose',
-    date: request.date,
-    window: { start: request.start, end: request.end },
+    ...when(request),
     members: memberCount,
     budget,
     ...(request.note ? { note: request.note } : {}),
@@ -70,8 +93,7 @@ export function buildMessage(
   const removedSet = new Set(removed);
   return JSON.stringify({
     task: 'build',
-    date: request.date,
-    window: { start: request.start, end: request.end },
+    ...when(request),
     budget,
     ...profile,
     per_person_limit_vnd: perPersonLimitVnd,

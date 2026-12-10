@@ -28,4 +28,16 @@ export interface PlanContext {
   /** The group total, or null for an individual budget. */
   groupTotalVnd: number | null;
   weather: WeatherSource;
+  /**
+   * Where and when each day starts (agent command: the request's startingPoint
+   * and hours.from). V3 then checks the travel time to each day's first stop.
+   * The web has no starting point.
+   */
+  start?: DayStart | undefined;
+}
+
+export interface DayStart {
+  placeId: string;
+  /** HH:MM */
+  from: string;
 }
