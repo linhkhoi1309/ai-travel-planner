@@ -168,10 +168,10 @@ afterEach(() => {
 });
 
 /** Two model calls per phase (one tool call, then the answer), each taking 2 s of fake time. */
-function planScript(clock: FakeClock, schedule: unknown): Step[] {
+function planScript(clock: FakeClock, schedule: unknown, proposal: unknown = PROPOSAL): Step[] {
   return [
     slow(clock, 2000, toolCall('get_profile')),
-    slow(clock, 2000, final(PROPOSAL)),
+    slow(clock, 2000, final(proposal)),
     slow(
       clock,
       2000,
@@ -224,7 +224,11 @@ describe('the agent command', () => {
     const clock = new FakeClock();
     const { out } = await run(
       [{ id: 'solo', ...INDIVIDUAL_REQUEST }],
-      planScript(clock, VALID),
+      // One member, so each candidate has one score: a score for member_2 is refused.
+      planScript(clock, VALID, {
+        ...PROPOSAL,
+        candidates: PROPOSAL.candidates.map((c) => ({ ...c, scores: [scores[0]!] })),
+      }),
       clock,
     );
 
