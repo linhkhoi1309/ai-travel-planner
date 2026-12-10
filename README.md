@@ -6,7 +6,7 @@ A group of friends plans a day in Ho Chi Minh City: an agent proposes a schedule
 
 ## Setup
 
-Requires Node.js 22 or later.
+Requires Node.js 22.13 or later.
 
 ```sh
 npm ci
@@ -37,9 +37,27 @@ gitleaks git --redact --verbose .
 
 ## Run locally
 
+Requires Node.js 22.13 or later (`node:sqlite`).
+
 ```sh
-npm run dev   # http://localhost:3000/health
+npm run build   # the screens, built into web/dist
+npm run dev     # API and screens on http://localhost:3000 (SQLite file app.db)
 ```
+
+While working on the screens, `npm run dev:web` serves them with hot reload on http://localhost:5173 and sends `/v1` to the API on port 3000. The agent runs only when `ANTHROPIC_API_KEY` is set in the API's environment; without it, the agent routes answer `503 agent-unavailable`. The browser never holds the key or a token: the session is an httpOnly cookie, and no `VITE_` variable holds anything secret.
+
+## The API (PA#3)
+
+| Route                                                                                                                                                               | Who                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/places?category=&district=&price_level=&open_weekday=&open_time=&q=` · `GET /v1/places/:id`                                                                | anyone                                                                                                        |
+| `POST /v1/auth/register` · `POST /v1/auth/login` · `POST /v1/auth/logout` · `GET /v1/me` · `GET\|PUT /v1/me/profile`                                                | session (cookie or `Authorization: Bearer <token>`)                                                           |
+| `POST /v1/groups` · `GET /v1/groups` · `GET /v1/groups/:id` · `POST /v1/groups/:id/invites` · `POST /v1/invites/:token/accept`                                      | members; an outsider gets `404 group-not-found`                                                               |
+| `PUT /v1/groups/:id/members/:userId/spending-cap`                                                                                                                   | the member themselves; another member's cap is `403 not-your-cap` ([contract](docs/contract/spending-cap.md)) |
+| `POST /v1/groups/:id/agent/propose` · `POST /v1/drafts/:id/confirm-places` · `POST /v1/drafts/:id/build` · `GET\|PATCH /v1/drafts/:id` · `POST /v1/drafts/:id/save` | the draft's owner only; anyone else gets `404 draft-not-found`                                                |
+| `GET /v1/groups/:id/plans`                                                                                                                                          | members: saved plans only                                                                                     |
+
+Save runs the validator (V1–V5) on the stored schedule, with the caps as they are at Save, and answers `422 plan-invalid` with `violations[{rule, stop, detail}]`. Saving the same draft twice returns the same `planId`.
 
 ## Place data
 
