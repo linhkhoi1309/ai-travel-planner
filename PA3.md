@@ -57,9 +57,11 @@ The limits are constants enforced in [`src/agent/loop.ts`](src/agent/loop.ts), n
 - The model sees members only as `member_1…member_n`. Names, emails and user ids never reach it; a test checks every request sent to the model in both phases.
 - Money is added up only by `compute_cost` ([`src/cost.ts`](src/cost.ts)). A total or per-person cost in the model's output is dropped by the schema and never used. The ticket is a menu item, so `ticket_price_vnd` is never added on top.
 - `search_places` never offers a place with no opening hours, no ticket price or no menu.
-- `get_weather` and the rain rule use the live Open-Meteo forecast on the deployment ([`src/weather/openMeteo.ts`](src/weather/openMeteo.ts)). With no forecast available, the forecast provider throws instead of reporting dry weather, and the agent routes and Save answer `503 weather-unavailable` (test `681a4a1`).
+- `get_weather` and the rain rule use the live Open-Meteo forecast on the deployment ([`src/weather/openMeteo.ts`](src/weather/openMeteo.ts)). With no forecast available, the forecast provider throws instead of reporting dry weather, and propose, build, viewing a draft and Save answer `503 weather-unavailable` (tests `681a4a1` for propose, `19aee35` for viewing a draft and Save).
 
 ### The two confirmations and Save
+
+**Limits per user.** The test accounts are public, so the agent routes limit each user to one running agent phase at a time and 20 proposes in a sliding hour; past either, the answer is `429 too-many-requests` (the hourly one with `Retry-After`). A failed model call (key cap spent, API overloaded) is `503 agent-unavailable` and leaves no empty draft (tests `e48a1f8`, `19aee35`).
 
 **Confirmation 1.** `POST /v1/groups/:id/agent/propose` runs phase A and stores a **draft owned by the caller** with 8–12 candidates. On the plan screen the user pins (📌) or removes (✕) candidates and confirms: `POST /v1/drafts/:id/confirm-places {pinned, removed}`. `POST /v1/drafts/:id/build` answers **409 `places-not-confirmed`** before that. In code, a removed place is dropped from the schedule even if the model returns it, and a missing pinned place is sent back to the model as a repair (`build()` in [`src/agent/loop.ts`](src/agent/loop.ts)). A hand edit cannot bring a removed place back (400).
 
@@ -106,7 +108,7 @@ Each part's tests landed in a commit before its code, and no test was changed in
 | The Anthropic client                    | `fcd14cd`, `316e5ee`, `e1a60ff` | task 2.4      |
 | Cost per plan                           | `67eb4f5`, `658c95e`            | task 3.3      |
 | Live forecast                           | `f0f601d`                       | `get_weather` |
-| Drafts, confirmations and Save          | `fdb2105`, `681a4a1`            | task 2.5      |
+| Drafts, confirmations and Save          | `fdb2105`, `681a4a1`, `19aee35` | task 2.5      |
 | Screens served by the API               | `f35eb1e`                       | task 2.6      |
 | Test accounts                           | `96ae740`                       | task 3.4      |
 | ⏳ TO FILL                              | the agent command (3.1)         |               |

@@ -14,6 +14,8 @@ One Railway service from this GitHub repo, deployed on every push to `main`. `ra
 | `MODEL_NAME`        | empty (defaults to `claude-haiku-5-5`)                                        |
 | `DEMO_PASSWORD`     | the password of the four test accounts (also written in `PA3.md`)             |
 
+The accounts are seeded only when the demo group does not exist yet, so changing `DEMO_PASSWORD` after the first boot does **not** change their password: set it before the first deploy, or delete the volume's `app.db` and redeploy. `PA3.md` must show the password the accounts were seeded with.
+
 Test accounts (seeded once at boot): `member1@atp-demo.test` … `member4@atp-demo.test`, group "PA3 demo group", total 2,000,000 VND, caps 500,000 / 300,000 / 400,000 / 250,000.
 
 ## Checklist on the URL
@@ -32,7 +34,7 @@ G=$(curl -s $B/v1/groups -H "authorization: Bearer $T1" | node -p 'JSON.parse(re
 - [ ] Invite: `curl -X POST $B/v1/groups/$G/invites -H "authorization: Bearer $T1"` → open `/join/<token>` with another account
 - [ ] Another member's cap → **403**: `curl -X PUT $B/v1/groups/$G/members/<member2 id>/spending-cap -H "authorization: Bearer $T1" -H 'content-type: application/json' -d '{"capVnd":100000}'`
 - [ ] In the browser as member 1: request → pin one place, remove one → confirm → review → Save. The pinned place is in the schedule and the removed one is not
-- [ ] Before Save, as member 2: `curl $B/v1/drafts/<draftId> -H "authorization: Bearer $T2"` → **404**, and `curl $B/v1/groups/$G/plans -H "authorization: Bearer $T2"` → `[]`
+- [ ] Before Save, as member 2: `curl $B/v1/drafts/<draftId> -H "authorization: Bearer $T2"` → **404**, and `curl $B/v1/groups/$G/plans -H "authorization: Bearer $T2"` → `{"plans":[]}`
 - [ ] Save twice → the same `planId`; member 2 now sees the plan in `/plans`
 - [ ] For each rule, `PATCH /v1/drafts/<id>` with a bad schedule, then `POST /v1/drafts/<id>/save` → **422** naming `V1_EXISTS` (invented place, invented item), `V2_OPENING_HOURS` (closed day), `V3_TRAVEL_TIME` (short gap), `V4_SPENDING` (an item above member 4's 250,000 cap), `V5_RAIN` (only if some hour in the next 7 days is above 60%)
 - [ ] Key not in the browser: download every `/assets/*.js` and `grep -c "sk-ant"` → 0
