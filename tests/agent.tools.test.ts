@@ -1,7 +1,9 @@
 // The seven tools the model reaches the data through (PA#3 rubric, criterion 2).
 // Spec: docs/PLAN.md, "The seven tools". The user and the group come from the
 // session context, never from the model's arguments; money comes only from
-// compute_cost; the model never sees a name or an email.
+// compute_cost; the model never sees a name or an email. The arguments are
+// exactly the ones of travel-eval/README.md ("Tool-call log"), so every call
+// the model makes in the shape we describe counts as a correct structure.
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../src/data/types.js';
 import type { SessionMember, ToolContext } from '../src/agent/tools/context.js';
@@ -43,19 +45,35 @@ function toolCtx(overrides: Partial<ToolContext> = {}): ToolContext {
   };
 }
 
+/** A stop in the plan format of travel-eval/README.md. */
+const stop = (place: string, start: string, end: string, items: string[], date = SAT) => ({
+  date,
+  place,
+  start,
+  end,
+  items: items.map((item) => ({ item })),
+});
+
 /** One valid call per tool, so each test can add one thing to it. */
 const VALID_ARGS: Record<string, Record<string, unknown>> = {
-  get_profile: {},
-  search_places: { category: 'museum' },
-  get_menu: { place_id: 'f02' },
-  get_travel_time: { from_id: 'f01', to_id: 'f02' },
+  get_profile: { member: 'all' },
+  search_places: { type: 'museum' },
+  get_menu: { place: 'f02' },
+  get_travel_time: { from: 'f01', to: 'f02' },
   get_weather: { date: SAT },
-  compute_cost: { stops: [{ place_id: 'f02', item_ids: ['f02-m1'] }] },
-  validate_plan: {
-    schedule: {
-      stops: [{ date: SAT, place_id: 'f02', start: '08:00', end: '09:00', item_ids: ['f02-m1'] }],
-    },
-  },
+  compute_cost: { stops: [stop('f02', '08:00', '09:00', ['f02-m1'])] },
+  validate_plan: { stops: [stop('f02', '08:00', '09:00', ['f02-m1'])] },
+};
+
+/** The arguments of each tool in travel-eval/README.md: [required, optional]. */
+const EVAL_ARGS: Record<string, [string[], string[]]> = {
+  get_profile: [['member'], []],
+  search_places: [[], ['type', 'district', 'setting', 'date', 'time', 'priceLevel']],
+  get_menu: [['place'], []],
+  get_travel_time: [['from', 'to'], []],
+  get_weather: [['date'], ['hour']],
+  compute_cost: [['stops'], []],
+  validate_plan: [['stops'], []],
 };
 
 function ok(name: string, args: unknown, ctx = toolCtx()) {
@@ -100,6 +118,18 @@ describe('the tool set', () => {
     }
   });
 
+  it.each(Object.keys(EVAL_ARGS))(
+    '%s takes exactly the arguments of the travel-eval table',
+    (name) => {
+      const def = toolDefinitions().find((d) => d.name === name)!;
+      const [required, optional] = EVAL_ARGS[name]!;
+      expect([...(def.input_schema.required ?? [])].sort()).toEqual([...required].sort());
+      expect(Object.keys(def.input_schema.properties ?? {}).sort()).toEqual(
+        [...required, ...optional].sort(),
+      );
+    },
+  );
+
   it('answers an unknown tool with a tool error, not an exception', () => {
     expect(error('get_secrets', {})).toMatch(/unknown tool/i);
   });
@@ -121,16 +151,18 @@ describe.each([...TOOL_NAMES])('%s: the user and the group come from the session
 });
 
 describe('get_profile', () => {
-  it('returns each member as member_n, with interests and visited places', () => {
-    expect(ok('get_profile', {})).toEqual({
+  const PROFILE_1 = {
+    member: 'member_1',
+    interests: ['history', 'food'],
+    visited_place_ids: ['f05'],
+    amount_vnd: null,
+    cap_vnd: 300_000,
+  };
+
+  it('returns every member as member_n with "all", with interests, visited places and limits', () => {
+    expect(ok('get_profile', { member: 'all' })).toEqual({
       members: [
-        {
-          member: 'member_1',
-          interests: ['history', 'food'],
-          visited_place_ids: ['f05'],
-          amount_vnd: null,
-          cap_vnd: 300_000,
-        },
+        PROFILE_1,
         {
           member: 'member_2',
           interests: ['nightlife'],
@@ -143,8 +175,15 @@ describe('get_profile', () => {
     });
   });
 
+  it('returns one member when asked for member_n', () => {
+    expect(ok('get_profile', { member: 'member_1' })).toEqual({
+      members: [PROFILE_1],
+      group_total_vnd: 1_000_000,
+    });
+  });
+
   it('never returns a name, an email or a user id', () => {
-    const text = JSON.stringify(ok('get_profile', {}));
+    const text = JSON.stringify(ok('get_profile', { member: 'all' }));
     for (const m of [ALICE, BINH]) {
       expect(text).not.toContain(m.name);
       expect(text).not.toContain(m.email);
@@ -154,9 +193,14 @@ describe('get_profile', () => {
   });
 
   it('describes only the members of the session group, whatever the model asks for', () => {
-    expect(error('get_profile', { member: 'member_3' })).toContain('member');
-    const solo = ok('get_profile', {}, toolCtx({ members: [ALICE], groupId: null }));
+    expect(error('get_profile', { member: 'member_3' })).toContain('member_3');
+    expect(error('get_profile', { member: 'u_binh' })).toContain('u_binh');
+    const solo = ok('get_profile', { member: 'all' }, toolCtx({ members: [ALICE], groupId: null }));
     expect((solo.members as unknown[]).length).toBe(1);
+  });
+
+  it('refuses a call with no member', () => {
+    expect(error('get_profile', {})).toContain('member');
   });
 });
 
@@ -166,12 +210,13 @@ describe('search_places', () => {
     { ...PLACES[0]!, id: 'x-no-ticket', ticket_price_vnd: null },
     { ...PLACES[0]!, id: 'x-no-menu' },
   ];
+  const idsOf = (out: Record<string, unknown>) => (out.places as { id: string }[]).map((p) => p.id);
 
-  it('passes the filters to the search and returns its places', () => {
+  it('passes type, district, date and time, and priceLevel as a maximum, to the search', () => {
     let seen: unknown;
-    const out = ok(
+    ok(
       'search_places',
-      { category: 'museum', open_at: { weekday: 'sat', time: '09:00' }, price_level_max: 2 },
+      { type: 'museum', district: 'Quận 1', date: SAT, time: '09:00', priceLevel: 2 },
       toolCtx({
         searchPlaces: (filters) => {
           seen = filters;
@@ -182,19 +227,75 @@ describe('search_places', () => {
 
     expect(seen).toEqual({
       category: 'museum',
+      district: 'Quận 1',
       open_at: { weekday: 'sat', time: '09:00' },
       price_level_max: 2,
     });
+  });
+
+  it('returns each place with its hours and its menu, so get_menu is rarely needed', () => {
+    const out = ok('search_places', {}, toolCtx({ searchPlaces: () => [PLACES[1]!] }));
+
     expect(out.places).toEqual([
       expect.objectContaining({
-        id: 'f01',
-        category: 'museum',
-        indoor_outdoor: 'indoor',
-        price_level: 2,
-        typical_duration_min: 60,
-        opening_hours: PLACES[0]!.opening_hours,
+        id: 'f02',
+        indoor_outdoor: PLACES[1]!.indoor_outdoor,
+        opening_hours: PLACES[1]!.opening_hours,
+        menu: [
+          { item_id: 'f02-m1', name: 'Bánh mì', kind: 'food', price_vnd: 25_000 },
+          { item_id: 'f02-m2', name: 'Iced tea', kind: 'drink', price_vnd: 5_000 },
+        ],
       }),
     ]);
+  });
+
+  it('returns the motorbike minutes between the places found, and from the starting point first', () => {
+    const out = ok(
+      'search_places',
+      {},
+      toolCtx({
+        searchPlaces: () => [PLACES[0]!, PLACES[1]!],
+        start: { placeId: 'f05', from: '08:00' },
+      }),
+    );
+
+    // minutes[i][j] is from ids[i] to ids[j], in the direction travelled.
+    expect(out.travel_minutes).toEqual({
+      ids: ['f05', 'f01', 'f02'],
+      minutes: [
+        [0, 8, 9],
+        [8, 0, 10],
+        [9, 12, 0],
+      ],
+    });
+  });
+
+  it('keeps only indoor or only outdoor places when setting is given', () => {
+    expect(idsOf(ok('search_places', { setting: 'outdoor' }))).toEqual(['f04']);
+    expect(idsOf(ok('search_places', { setting: 'indoor' }))).not.toContain('f04');
+  });
+
+  it('keeps places open on the date when a date comes without a time', () => {
+    // f01 is closed on Mondays.
+    expect(idsOf(ok('search_places', { date: '2026-12-14' }))).not.toContain('f01');
+    expect(idsOf(ok('search_places', { date: SAT }))).toContain('f01');
+  });
+
+  it("puts first the places that match the most of the group's interests, from the session", () => {
+    const places: Place[] = [
+      { ...PLACES[4]!, interests: ['cafe'] },
+      { ...PLACES[1]!, interests: ['food'] },
+      { ...PLACES[0]!, interests: ['history', 'food'] },
+    ];
+    expect(idsOf(ok('search_places', {}, toolCtx({ searchPlaces: () => places })))).toEqual([
+      'f01',
+      'f02',
+      'f05',
+    ]);
+  });
+
+  it('refuses an interests argument: interests come from the session', () => {
+    expect(error('search_places', { interests: ['food'] })).toContain('interests');
   });
 
   it('never returns a place with no opening hours, no ticket price or no menu', () => {
@@ -213,25 +314,32 @@ describe('search_places', () => {
       toolCtx({ data, searchPlaces: () => [...incomplete, PLACES[1]!] }),
     );
 
-    expect((out.places as { id: string }[]).map((p) => p.id)).toEqual(['f02']);
+    expect(idsOf(out)).toEqual(['f02']);
   });
 
   it('returns at most 20 places', () => {
-    const many = Array.from({ length: 30 }, () => PLACES[1]!);
-    const out = ok('search_places', {}, toolCtx({ searchPlaces: () => many }));
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...PLACES[1]!, id: `f02` + i }));
+    const menu = many.map((p) => ({ ...MENU[2]!, item_id: `${p.id}-m1`, place_id: p.id }));
+    const out = ok(
+      'search_places',
+      {},
+      toolCtx({ data: makePlaceData(many, menu), searchPlaces: () => many }),
+    );
 
     expect((out.places as unknown[]).length).toBe(20);
   });
 
-  it('refuses a time that is not HH:MM', () => {
-    expect(error('search_places', { open_at: { weekday: 'sat', time: '9am' } })).toContain('time');
+  it('refuses a time that is not HH:MM, a time without a date, and a setting other than indoor or outdoor', () => {
+    expect(error('search_places', { date: SAT, time: '9am' })).toContain('time');
+    expect(error('search_places', { time: '09:00' })).toContain('date');
+    expect(error('search_places', { setting: 'garden' })).toContain('setting');
   });
 });
 
 describe('get_menu', () => {
   it("returns the place's items with their prices", () => {
-    expect(ok('get_menu', { place_id: 'f02' })).toEqual({
-      place_id: 'f02',
+    expect(ok('get_menu', { place: 'f02' })).toEqual({
+      place: 'f02',
       items: [
         { item_id: 'f02-m1', name: 'Bánh mì', kind: 'food', price_vnd: 25_000 },
         { item_id: 'f02-m2', name: 'Iced tea', kind: 'drink', price_vnd: 5_000 },
@@ -240,35 +348,26 @@ describe('get_menu', () => {
   });
 
   it('answers an unknown place with a tool error naming it', () => {
-    expect(error('get_menu', { place_id: 'x99' })).toContain('x99');
+    expect(error('get_menu', { place: 'x99' })).toContain('x99');
   });
 });
 
 describe('get_travel_time', () => {
   it('returns minutes and metres in the direction asked', () => {
-    expect(ok('get_travel_time', { from_id: 'f02', to_id: 'f01' })).toEqual({
-      legs: [{ from_id: 'f02', to_id: 'f01', minutes: 12, metres: 4_800 }],
+    expect(ok('get_travel_time', { from: 'f02', to: 'f01' })).toEqual({
+      from: 'f02',
+      to: 'f01',
+      minutes: 12,
+      metres: 4_800,
     });
   });
 
-  it('returns every ordered pair for a list of places', () => {
-    const out = ok('get_travel_time', { ids: ['f01', 'f02', 'f03'] });
-
-    expect(out.legs).toHaveLength(6);
-    expect(out.legs).toContainEqual({ from_id: 'f03', to_id: 'f02', minutes: 17, metres: 6_800 });
-  });
-
-  it('refuses more than 12 places in one call', () => {
-    const ids = Array.from({ length: 13 }, (_, i) => `f0${(i % 5) + 1}`);
-    expect(error('get_travel_time', { ids })).toContain('ids');
-  });
-
-  it('refuses a call with neither a pair nor a list', () => {
-    expect(runTool('get_travel_time', { from_id: 'f01' }, toolCtx()).ok).toBe(false);
+  it('refuses a call without both from and to', () => {
+    expect(runTool('get_travel_time', { from: 'f01' }, toolCtx()).ok).toBe(false);
   });
 
   it('answers an unknown place with a tool error naming it', () => {
-    expect(error('get_travel_time', { from_id: 'f01', to_id: 'x99' })).toContain('x99');
+    expect(error('get_travel_time', { from: 'f01', to: 'x99' })).toContain('x99');
   });
 });
 
@@ -282,6 +381,16 @@ describe('get_weather', () => {
     expect(out.rain_chance_by_hour).toHaveLength(24);
   });
 
+  it('returns one hour when hour is given', () => {
+    expect(ok('get_weather', { date: SAT, hour: 14 })).toEqual({
+      date: SAT,
+      hour: 14,
+      in_forecast: true,
+      rain_chance: 80,
+      is_holiday: false,
+    });
+  });
+
   it('says when a date is outside the forecast, and marks holidays', () => {
     expect(ok('get_weather', { date: '2026-12-25' })).toEqual({
       date: '2026-12-25',
@@ -291,8 +400,9 @@ describe('get_weather', () => {
     });
   });
 
-  it('refuses a date that is not YYYY-MM-DD', () => {
+  it('refuses a date that is not YYYY-MM-DD and an hour outside 0–23', () => {
     expect(error('get_weather', { date: '12/12/2026' })).toContain('date');
+    expect(error('get_weather', { date: SAT, hour: 24 })).toContain('hour');
   });
 });
 
@@ -300,8 +410,8 @@ describe('compute_cost', () => {
   it('adds up the chosen items in code and applies the session budgets', () => {
     const out = ok('compute_cost', {
       stops: [
-        { place_id: 'f01', item_ids: ['f01-m1'] },
-        { place_id: 'f02', item_ids: ['f02-m1', 'f02-m2'] },
+        stop('f01', '08:00', '09:00', ['f01-m1']),
+        stop('f02', '09:30', '10:00', ['f02-m1', 'f02-m2']),
       ],
     });
 
@@ -318,8 +428,21 @@ describe('compute_cost', () => {
     expect(JSON.stringify(out)).not.toContain('Alice');
   });
 
-  it('refuses a total, a cap or a member list sent by the model', () => {
-    const stops = [{ place_id: 'f02', item_ids: ['f02-m1'] }];
+  it('counts qty: two iced teas cost twice one', () => {
+    const out = ok('compute_cost', {
+      stops: [
+        {
+          ...stop('f02', '08:00', '09:00', []),
+          items: [{ item: 'f02-m1' }, { item: 'f02-m2', qty: 2 }],
+        },
+      ],
+    });
+
+    expect(out.per_person_vnd).toBe(35_000);
+  });
+
+  it('refuses a total, a cap, a member list or a price sent by the model', () => {
+    const stops = [stop('f02', '08:00', '09:00', ['f02-m1'])];
     expect(error('compute_cost', { stops, total_vnd: 1 })).toContain('total_vnd');
     expect(error('compute_cost', { stops, members: [] })).toContain('members');
     expect(error('compute_cost', { stops: [{ ...stops[0], price_vnd: 1 }] })).toContain(
@@ -327,8 +450,13 @@ describe('compute_cost', () => {
     );
   });
 
+  it('refuses items bought for some members only: everyone buys the same', () => {
+    const s = { ...stop('f02', '08:00', '09:00', []), items: [{ item: 'f02-m1', for: ['m1'] }] };
+    expect(error('compute_cost', { stops: [s] })).toContain('for');
+  });
+
   it('answers an item from another menu with a tool error', () => {
-    expect(error('compute_cost', { stops: [{ place_id: 'f02', item_ids: ['f03-m1'] }] })).toMatch(
+    expect(error('compute_cost', { stops: [stop('f02', '08:00', '09:00', ['f03-m1'])] })).toMatch(
       /f03-m1/,
     );
   });
@@ -336,16 +464,17 @@ describe('compute_cost', () => {
 
 describe('validate_plan', () => {
   it('returns what the backend validator returns for the same schedule and session', () => {
-    const schedule = {
-      stops: [
-        { date: SAT, place_id: 'f03', start: '19:00', end: '20:00', item_ids: ['f03-m1'] },
-        { date: SAT, place_id: 'f04', start: '14:00', end: '15:00', item_ids: ['f04-m1'] },
-      ],
-    };
-    const out = ok('validate_plan', { schedule });
+    const out = ok('validate_plan', {
+      stops: [stop('f03', '19:00', '20:00', ['f03-m1']), stop('f04', '14:00', '15:00', ['f04-m1'])],
+    });
 
     const expected = validatePlan(
-      schedule,
+      {
+        stops: [
+          { date: SAT, place_id: 'f03', start: '19:00', end: '20:00', item_ids: ['f03-m1'] },
+          { date: SAT, place_id: 'f04', start: '14:00', end: '15:00', item_ids: ['f04-m1'] },
+        ],
+      },
       makeContext({
         weather: fixedWeather(),
         members: [
@@ -364,46 +493,23 @@ describe('validate_plan', () => {
     ]);
   });
 
+  it('checks the travel time from the starting point of the session', () => {
+    const out = ok(
+      'validate_plan',
+      { stops: [stop('f01', '08:05', '09:00', ['f01-m1'])] },
+      toolCtx({ start: { placeId: 'f05', from: '08:00' } }),
+    );
+
+    expect((out.violations as { rule: string }[]).map((v) => v.rule)).toEqual(['V3_TRAVEL_TIME']);
+  });
+
   it('answers a schedule that fails the schema with a tool error', () => {
     expect(
-      runTool(
-        'validate_plan',
-        {
-          schedule: {
-            stops: [{ date: SAT, place_id: 'f02', start: '09:00', end: '08:00', item_ids: [] }],
-          },
-        },
-        toolCtx(),
-      ).ok,
+      runTool('validate_plan', { stops: [stop('f02', '09:00', '08:00', ['f02-m1'])] }, toolCtx())
+        .ok,
     ).toBe(false);
-  });
-});
-
-describe('get_menu with several places (one call for every menu of a schedule)', () => {
-  it('returns the menu of each place, in the order asked', () => {
-    const out = ok('get_menu', { place_ids: ['f02', 'f01'] });
-
-    expect((out.menus as { place_id: string }[]).map((m) => m.place_id)).toEqual(['f02', 'f01']);
-    expect(out.menus).toContainEqual({
-      place_id: 'f01',
-      items: [
-        { item_id: 'f01-m1', name: 'Adult ticket', kind: 'ticket', price_vnd: 60_000 },
-        { item_id: 'f01-m2', name: 'Student ticket', kind: 'ticket', price_vnd: 0 },
-      ],
-    });
-  });
-
-  it('refuses place_id and place_ids together, and neither', () => {
-    expect(runTool('get_menu', { place_id: 'f01', place_ids: ['f02'] }, toolCtx()).ok).toBe(false);
-    expect(runTool('get_menu', {}, toolCtx()).ok).toBe(false);
-  });
-
-  it('refuses more than 12 places in one call', () => {
-    const place_ids = Array.from({ length: 13 }, (_, i) => `f0${(i % 5) + 1}`);
-    expect(error('get_menu', { place_ids })).toContain('place_ids');
-  });
-
-  it('answers an unknown place in the list with a tool error naming it', () => {
-    expect(error('get_menu', { place_ids: ['f01', 'x99'] })).toContain('x99');
+    expect(
+      runTool('validate_plan', { stops: [stop('f02', '08:00', '09:00', [])] }, toolCtx()).ok,
+    ).toBe(false);
   });
 });

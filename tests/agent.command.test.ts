@@ -167,19 +167,22 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+/** The model's answer in phase B: stops in the plan format of travel-eval/README.md. */
+const answer = (schedule: { stops: ReturnType<typeof stop>[] }) => ({
+  stops: schedule.stops.map(evalStop),
+});
+
 /** Two model calls per phase (one tool call, then the answer), each taking 2 s of fake time. */
-function planScript(clock: FakeClock, schedule: unknown, proposal: unknown = PROPOSAL): Step[] {
+function planScript(
+  clock: FakeClock,
+  schedule: { stops: ReturnType<typeof stop>[] },
+  proposal: unknown = PROPOSAL,
+): Step[] {
   return [
-    slow(clock, 2000, toolCall('get_profile')),
+    slow(clock, 2000, toolCall('get_profile', { member: 'all' })),
     slow(clock, 2000, final(proposal)),
-    slow(
-      clock,
-      2000,
-      toolCall('compute_cost', {
-        stops: VALID.stops.map(({ place_id, item_ids }) => ({ place_id, item_ids })),
-      }),
-    ),
-    slow(clock, 2000, final(schedule)),
+    slow(clock, 2000, toolCall('compute_cost', { stops: VALID.stops.map(evalStop) })),
+    slow(clock, 2000, final(answer(schedule))),
   ];
 }
 
@@ -339,8 +342,9 @@ describe('the agent command', () => {
     const TWO_DAYS = { ...GROUP_REQUEST, dates: [SAT, SUN] };
     const sunday = { ...stop('f02', '10:00', '10:45', ['f02-m1']), date: SUN };
     /** The same plan every time the model answers phase B, so a problem it keeps ends in the repair limit. */
-    const keeps = (clock: FakeClock, schedule: unknown) => (n: number) =>
-      planScript(clock, schedule)[Math.min(n, 3)]!;
+    const keeps =
+      (clock: FakeClock, schedule: { stops: ReturnType<typeof stop>[] }) => (n: number) =>
+        planScript(clock, schedule)[Math.min(n, 3)]!;
 
     it('plans every requested date in one run, within one budget of tool calls', async () => {
       const clock = new FakeClock();
@@ -461,7 +465,7 @@ describe('the agent command', () => {
     const clock = new FakeClock();
     const { out } = await run(
       [{ id: 'busy', ...GROUP_REQUEST }],
-      () => toolCall('get_profile'),
+      () => toolCall('get_profile', { member: 'all' }),
       clock,
     );
 

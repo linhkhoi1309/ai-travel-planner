@@ -16,10 +16,18 @@ import {
   repairMessage,
   requestDates,
   type BudgetLeft,
+  type CandidateFacts,
   type PlanRequest,
 } from './prompts.js';
-import { ProposalSchema, ScheduleSchema, type Proposal, type Schedule } from './schemas.js';
+import {
+  AnswerSchema,
+  ProposalSchema,
+  toSchedule,
+  type Proposal,
+  type Schedule,
+} from './schemas.js';
 import { groupProfile, memberRef, toPlanContext, type ToolContext } from './tools/context.js';
+import { menuItems, travelTable } from './tools/definitions.js';
 import { runTool, toolDefinitions } from './tools/index.js';
 
 export const MAX_TOOL_CALLS = 12;
@@ -129,6 +137,27 @@ export function propose(
   });
 }
 
+/** The confirmed candidates' hours, setting and menu, and the minutes between them, from the data. */
+function candidateFacts(ctx: ToolContext, proposal: Proposal, removed: string[]): CandidateFacts {
+  const ids = proposal.candidates
+    .map((c) => c.place_id)
+    .filter((id) => !removed.includes(id) && ctx.data.places.has(id));
+  return {
+    place: (id) => {
+      const p = ctx.data.places.get(id);
+      if (!p) return {};
+      return {
+        name: p.name,
+        indoor_outdoor: p.indoor_outdoor,
+        typical_duration_min: p.typical_duration_min,
+        opening_hours: p.opening_hours,
+        menu: menuItems(ctx, id),
+      };
+    },
+    travelMinutes: travelTable(ctx, ids),
+  };
+}
+
 /** Phase B, after confirmation 1: the schedule, with removed places forced out and pinned ones required. */
 export function build(
   input: { request: PlanRequest; proposal: Proposal; pinned: string[]; removed: string[] },
@@ -148,6 +177,7 @@ export function build(
     groupProfile(ctx),
     perPersonLimitVnd(toPlanContext(ctx)),
     budgetLeft(budget),
+    candidateFacts(ctx, input.proposal, input.removed),
   );
   return converse('build', SYSTEM_BUILD, message, {
     ctx,
@@ -344,11 +374,12 @@ function checkSchedule(
 ): Checked<BuiltPlan> {
   const json = parseJson(text);
   if (!json.ok) return { ok: false, problems: [json.problem] };
-  const parsed = ScheduleSchema.safeParse(json.value);
+  // The model answers in the plan format ({place, items}); our code works on the Schedule.
+  const parsed = AnswerSchema.safeParse(json.value);
   if (!parsed.success) return { ok: false, problems: schemaProblems(parsed.error.issues) };
 
   // Removed places are forced out by code; the model is not trusted to drop them.
-  const stops = parsed.data.stops.filter((s) => !removed.includes(s.place_id));
+  const stops = toSchedule(parsed.data.stops).stops.filter((s) => !removed.includes(s.place_id));
   if (stops.length === 0) return { ok: false, problems: ['the schedule has no stop left'] };
   const schedule: Schedule = { stops };
 
