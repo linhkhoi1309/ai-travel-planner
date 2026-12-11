@@ -2,7 +2,7 @@
 
 ## Service
 
-One Railway service from this GitHub repo, deployed on every push to `main`. `railway.json` sets the build (`npm ci --include=dev && npm run build`), the start (`npm start`) and the health check (`/health`).
+One Railway service from this GitHub repo, deployed on every push to `main`. `railway.json` sets the build (`npm install --include=dev && npm run build`; not `npm ci`, which tries to delete `node_modules` and fails on the builder's cached `node_modules/.vite` with `EBUSY`), the start (`npm start`) and the health check (`/health`).
 
 | Variable            | Value                                                                         |
 | ------------------- | ----------------------------------------------------------------------------- |
