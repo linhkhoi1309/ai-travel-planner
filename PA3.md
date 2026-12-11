@@ -2,19 +2,17 @@
 
 AI Travel Planner, CSC13114, class 23KTPM1. Team: Nguyen Hoang Gia Bao (23127157), Luong Linh Khoi (23127396). Submitted from the `pa3` tag.
 
-> **Draft.** Every line marked **⏳ TO FILL** must be replaced before the `pa3` tag. Search this file for `TO FILL`; it must find nothing at submission.
-
 ## 1. The deployment and the test accounts
 
-- **URL:** ⏳ TO FILL (task 3.4, Bao): the Railway URL.
+- **URL:** **<https://web-production-a59ea95a.up.railway.app>** (Railway, deployed from this repository). Every item of the checklist in [`docs/DEPLOY.md`](docs/DEPLOY.md) was run on it on 2026-12-11.
 - **Test accounts:** four members of one group. They hold no real data. Anyone who reads this repository can sign in with them.
 
-| Member | Email                   | Password                                                  | In group                                           |
-| ------ | ----------------------- | --------------------------------------------------------- | -------------------------------------------------- |
-| 1      | `member1@atp-demo.test` | ⏳ TO FILL (task 3.4: the `DEMO_PASSWORD` set on Railway) | "PA3 demo group", total 2,000,000 VND; cap 500,000 |
-| 2      | `member2@atp-demo.test` | same password                                             | same group; cap 300,000                            |
-| 3      | `member3@atp-demo.test` | same password                                             | same group; cap 400,000                            |
-| 4      | `member4@atp-demo.test` | same password                                             | same group; cap 250,000 (the lowest cap)           |
+| Member | Email                   | Password         | In group                                           |
+| ------ | ----------------------- | ---------------- | -------------------------------------------------- |
+| 1      | `member1@atp-demo.test` | `atp-68m889dywq` | "PA3 demo group", total 2,000,000 VND; cap 500,000 |
+| 2      | `member2@atp-demo.test` | same password    | same group; cap 300,000                            |
+| 3      | `member3@atp-demo.test` | same password    | same group; cap 400,000                            |
+| 4      | `member4@atp-demo.test` | same password    | same group; cap 250,000 (the lowest cap)           |
 
 The accounts are seeded once at boot ([`src/seedDemo.ts`](src/seedDemo.ts)); the password is a Railway variable, never in the code. Deployment and the checks run on the URL: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
@@ -116,8 +114,6 @@ Each part's tests landed in a commit before its code, and no test was changed in
 | The agent command                       | `32514cb`, `c3eb3a7`            | task 3.1      |
 
 ## 8. What we did not manage
-
-⏳ TO FILL at submission. Known so far:
 
 - Lunar public holidays (Tết, Hùng Kings' Day) are not marked by `get_weather`'s `is_holiday`; only the fixed-date holidays are.
 - No rate limit on sign-in yet (noted for PA#4).

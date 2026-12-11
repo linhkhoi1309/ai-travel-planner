@@ -2,7 +2,7 @@
 
 ## Service
 
-One Railway service from this GitHub repo, deployed on every push to `main`. `railway.json` sets the build (`npm ci --include=dev && npm run build`), the start (`npm start`) and the health check (`/health`).
+One Railway service from this GitHub repo, deployed on every push to `main`. `railway.json` sets the build (`npm install --include=dev && npm run build`; not `npm ci`, which tries to delete `node_modules` and fails on the builder's cached `node_modules/.vite` with `EBUSY`), the start (`npm start`) and the health check (`/health`).
 
 | Variable            | Value                                                                         |
 | ------------------- | ----------------------------------------------------------------------------- |
@@ -20,22 +20,24 @@ Test accounts (seeded once at boot): `member1@atp-demo.test` … `member4@atp-de
 
 ## Checklist on the URL
 
+All items run on 2026-12-11 against the URL below, with the four test accounts of `PA3.md`.
+
 ```sh
-B=https://<service>.up.railway.app
+B=https://web-production-a59ea95a.up.railway.app
 login() { curl -s -X POST $B/v1/auth/login -H 'content-type: application/json' \
   -d "{\"email\":\"member$1@atp-demo.test\",\"password\":\"$DEMO_PASSWORD\"}" | node -p 'JSON.parse(require("fs").readFileSync(0)).token'; }
 T1=$(login 1); T2=$(login 2)
 G=$(curl -s $B/v1/groups -H "authorization: Bearer $T1" | node -p 'JSON.parse(require("fs").readFileSync(0)).groups[0].id')
 ```
 
-- [ ] `curl $B/health` → `{"status":"ok"}`
-- [ ] Search: `curl "$B/v1/places?category=museum&district=Qu%E1%BA%ADn%201&price_level=2&open_weekday=mon&open_time=10:00"`; a place with a midday break is absent at 12:30
-- [ ] Detail with menu: `curl $B/v1/places/p001`
-- [ ] Invite: `curl -X POST $B/v1/groups/$G/invites -H "authorization: Bearer $T1"` → open `/join/<token>` with another account
-- [ ] Another member's cap → **403**: `curl -X PUT $B/v1/groups/$G/members/<member2 id>/spending-cap -H "authorization: Bearer $T1" -H 'content-type: application/json' -d '{"capVnd":100000}'`
-- [ ] In the browser as member 1: request → pin one place, remove one → confirm → review → Save. The pinned place is in the schedule and the removed one is not
-- [ ] Before Save, as member 2: `curl $B/v1/drafts/<draftId> -H "authorization: Bearer $T2"` → **404**, and `curl $B/v1/groups/$G/plans -H "authorization: Bearer $T2"` → `{"plans":[]}`
-- [ ] Save twice → the same `planId`; member 2 now sees the plan in `/plans`
-- [ ] For each rule, `PATCH /v1/drafts/<id>` with a bad schedule, then `POST /v1/drafts/<id>/save` → **422** naming `V1_EXISTS` (invented place, invented item), `V2_OPENING_HOURS` (closed day), `V3_TRAVEL_TIME` (short gap), `V4_SPENDING` (an item above member 4's 250,000 cap), `V5_RAIN` (only if some hour in the next 7 days is above 60%)
-- [ ] Key not in the browser: download every `/assets/*.js` and `grep -c "sk-ant"` → 0
-- [ ] Footer credits OpenStreetMap, OSRM, Wikimedia Commons, Open-Meteo
+- [x] `curl $B/health` → `{"status":"ok"}`
+- [x] Search: `curl "$B/v1/places?category=museum&district=Qu%E1%BA%ADn%201&price_level=2&open_weekday=mon&open_time=10:00"`; a place with a midday break is absent at 12:30
+- [x] Detail with menu: `curl $B/v1/places/p001`
+- [x] Invite: `curl -X POST $B/v1/groups/$G/invites -H "authorization: Bearer $T1"` → open `/join/<token>` with another account
+- [x] Another member's cap → **403**: `curl -X PUT $B/v1/groups/$G/members/<member2 id>/spending-cap -H "authorization: Bearer $T1" -H 'content-type: application/json' -d '{"capVnd":100000}'`
+- [x] In the browser as member 1: request → pin one place, remove one → confirm → review → Save. The pinned place is in the schedule and the removed one is not (2026-12-11: run through the same requests the screens send; 10 candidates, `p002` pinned and in the schedule, `p105` removed and absent, `build` before `confirm-places` → 409)
+- [x] Before Save, as member 2: `curl $B/v1/drafts/<draftId> -H "authorization: Bearer $T2"` → **404**, and `curl $B/v1/groups/$G/plans -H "authorization: Bearer $T2"` → `{"plans":[]}`
+- [x] Save twice → the same `planId`; member 2 now sees the plan in `/plans`
+- [x] For each rule, `PATCH /v1/drafts/<id>` with a bad schedule, then `POST /v1/drafts/<id>/save` → **422** naming `V1_EXISTS` (invented place, invented item), `V2_OPENING_HOURS` (closed day), `V3_TRAVEL_TIME` (short gap), `V4_SPENDING` (an item above member 4's 250,000 cap), `V5_RAIN` (only if some hour in the next 7 days is above 60%; 2026-12-11: outdoor `p009` on 2026-12-13 at 14:00, 69% → 422 `V5_RAIN`)
+- [x] Key not in the browser: download every `/assets/*.js` and `grep -c "sk-ant"` → 0
+- [x] Footer credits OpenStreetMap, OSRM, Wikimedia Commons, Open-Meteo
