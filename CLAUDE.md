@@ -19,10 +19,11 @@ npm run lint          # eslint .
 npm run format:check  # prettier --check .   (npm run format to fix)
 npm run typecheck     # tsc --noEmit
 npm test              # vitest run
+npm run build         # the screens, into web/dist
 npm run dev           # http://localhost:3000, stop with Ctrl+C
 ```
 
-CI runs the audit and the four checks, in this order, as separate steps (after a gitleaks secret scan). README, CI and this file list the same commands; change all three together.
+CI runs the audit, the four checks and the build, in this order, as separate steps (after a gitleaks secret scan). README, CI and this file list the same commands; change all three together.
 
 ## Conventions
 

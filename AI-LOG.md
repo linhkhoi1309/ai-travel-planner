@@ -367,3 +367,11 @@ Asked for: the real run on the dev set, scored with `eval.mjs`, committed with i
 Kept: one run of `npm run agent` on the 12 dev requests (`runs/2026-12-10/`), then `node travel-eval/eval.mjs` with its report and `--json` summary saved next to the plans. `PASS`: 0 violations, 63 of 63 tool calls with the correct structure, p90 45.441 s, at most 7 calls in a plan, no limit and no repair round; both two-day requests have stops on both days. $0.1117933 in all, $0.0093161 per plan, with the arithmetic from the API's `usage` in the run README and README. The run README records the sha256 of every input and output.
 Changed: the cost per plan went up from $0.0061 to $0.0093; README now gives both figures and says why (menus and travel minutes in the prompts instead of extra tool calls).
 Rejected: reporting the `PASS` as "good plans". The run README says what the eval does not check, with one example found by reading the plans: `d12` spends 0 VND of 100,000 (four free religious sites), valid but not a good use of the budget. Also not rerun to get a better result: this is the first and only run on the dev set.
+
+## 2026-12-11 — CI builds the screens; npm audit fix (Khoi)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: go through "What we did not manage" in the self-assessment and fix what matters for PA#3.
+Kept: a `Build` step (`npm run build`) at the end of CI, listed in README and CLAUDE.md with the other commands. `npm audit fix` for a critical `cross-spawn` advisory (command injection on Windows) and a low `minimatch` one, lockfile only; all checks and the 429 tests pass after it.
+Changed: the critical advisory was found only in Railway's build log. CI's `npm audit --omit=dev --audit-level=high` passes because both packages are dev tooling, so it never showed; it is fixed anyway because we work on Windows.
+Rejected: a `Content-Security-Policy`, a sign-in rate limit and persistent 429 limits now; PA#3 does not score them and they belong with PA#4's hardening. Splitting old commits that mix parts: the rubric counts a rebuilt history as mixed anyway.
