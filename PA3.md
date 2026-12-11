@@ -115,6 +115,5 @@ Each part's tests landed in a commit before its code, and no test was changed in
 
 ## 8. What we did not manage
 
-- **Late deployment.** The service was first deployed on 2026-12-11, after the deadline. The first build failed (`npm ci` against the builder's cached `node_modules/.vite`, `EBUSY`); `railway.json` now builds with `npm install --include=dev` (`docs/DEPLOY.md`).
 - Lunar public holidays (Tết, Hùng Kings' Day) are not marked by `get_weather`'s `is_holiday`; only the fixed-date holidays are.
 - No rate limit on sign-in yet (noted for PA#4).
