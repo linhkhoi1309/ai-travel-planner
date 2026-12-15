@@ -383,3 +383,11 @@ Asked for: go through "What we did not manage" in the self-assessment and fix wh
 Kept: a `Build` step (`npm run build`) at the end of CI, listed in README and CLAUDE.md with the other commands. `npm audit fix` for a critical `cross-spawn` advisory (command injection on Windows) and a low `minimatch` one, lockfile only; all checks and the 429 tests pass after it.
 Changed: the critical advisory was found only in Railway's build log. CI's `npm audit --omit=dev --audit-level=high` passes because both packages are dev tooling, so it never showed; it is fixed anyway because we work on Windows.
 Rejected: a `Content-Security-Policy`, a sign-in rate limit and persistent 429 limits now; PA#3 does not score them and they belong with PA#4's hardening. Splitting old commits that mix parts: the rubric counts a rebuilt history as mixed anyway.
+
+## 2026-12-15 — the screen recording; two corrections from the PR review (Khoi, tasks 3.4, 3.5)
+
+Tool: Claude Code (Claude Opus 5.5), with Claude in Chrome for the recording.
+Asked for: record one group plan from the request to Save on the deployment, and check Copilot's two comments on PR #45 against the rubric.
+Kept: a recording made in Chrome on the deployment as member 1 of "PA3 demo group" (I signed in myself; the assistant does not type passwords): pin one place, remove one, confirm, review, Save. Exported as a GIF and converted to a 58 s MP4 with ffmpeg at half speed so the tables can be read, linked in `PA3.md` §4.
+Changed: `docs/DEPLOY.md` showed the search on `mon` at 10:00, but `p002` is closed on Mondays and 10:00 is before its midday break, so the command did not test the break it claimed. It now shows `tue` at 10:00 and 12:30, run on the URL. `PA3.md` still gave the old $0.0061 per plan and "about 800 plans"; it now gives the dev-set run's $0.0093 and about 530.
+Rejected: removing the demo password from `PA3.md`, as Copilot asked. The rubric requires test accounts anyone reading the public repository can use, and asks for a spending cap set with that in mind, which is the $5 Console limit. Also rejected: an MP3, which would have been a silent audio file.

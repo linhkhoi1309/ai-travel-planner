@@ -16,7 +16,7 @@ AI Travel Planner, CSC13114, class 23KTPM1. Team: Nguyen Hoang Gia Bao (23127157
 
 The accounts are seeded once at boot ([`src/seedDemo.ts`](src/seedDemo.ts)); the password is a Railway variable, never in the code. Deployment and the checks run on the URL: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-**Spending, given that the accounts are public.** The model key is limited to **$5 per month** in the Anthropic Console, on a $5 prepaid balance with auto-reload off, so API calls stop when it runs out (README, "Model and spending cap"). One plan costs about $0.0061 on Claude Haiku 5.5, so the cap covers about 800 plans. Each plan is also bounded in code by 12 tool calls, 90 seconds and 2 repair rounds.
+**Spending, given that the accounts are public.** The model key is limited to **$5 per month** in the Anthropic Console, on a $5 prepaid balance with auto-reload off, so API calls stop when it runs out (README, "Model and spending cap"). One plan costs about $0.0093 on Claude Haiku 5.5 (the dev-set run, §3), so the cap covers about 530 plans. Each plan is also bounded in code by 12 tool calls, 90 seconds and 2 repair rounds.
 
 ## 2. The place data
 
@@ -32,7 +32,7 @@ The product owners' shared data, **[DuyITLOR/ai-travel-planner `data/`](https://
 
 ## 4. The screen recording
 
-⏳ TO FILL (task 3.5, Bao): a link to a recording of up to 5 minutes, showing one group plan from the request to Save on the deployment.
+[Recording on Google Drive](https://drive.google.com/file/d/1jqTYK8A1zFz7VMMMWn_sSH5VGoT_m17W/view?usp=sharing) (58 s, no sound), made on the deployment on 2026-12-15 as `member1@atp-demo.test` in "PA3 demo group": the request for 2026-12-16, 09:00–20:00; 11 candidates, the War Remnants Museum pinned and the Fine Arts Museum removed, then confirm; the schedule with the pinned museum first and the removed one absent, all five checks passing and 175,000 VND per person from `compute_cost` against the lowest cap of 250,000; Save, and the plan in "Saved plans" as plan #3. The recording shows the page only, not the address bar.
 
 ## 5. How the rules are met
 

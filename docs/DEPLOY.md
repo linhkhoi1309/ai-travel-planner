@@ -31,7 +31,7 @@ G=$(curl -s $B/v1/groups -H "authorization: Bearer $T1" | node -p 'JSON.parse(re
 ```
 
 - [x] `curl $B/health` → `{"status":"ok"}`
-- [x] Search: `curl "$B/v1/places?category=museum&district=Qu%E1%BA%ADn%201&price_level=2&open_weekday=mon&open_time=10:00"`; a place with a midday break is absent at 12:30
+- [x] Search: `curl "$B/v1/places?category=museum&district=Qu%E1%BA%ADn%201&price_level=2&open_weekday=tue&open_time=10:00"` lists `p002` (open 08:00–11:30 and 13:00–17:00); the same query at `open_time=12:30` does not, because of its midday break (checked on the URL on 2026-12-15: `p002, p003, p004` at 10:00, `p003, p004` at 12:30)
 - [x] Detail with menu: `curl $B/v1/places/p001`
 - [x] Invite: `curl -X POST $B/v1/groups/$G/invites -H "authorization: Bearer $T1"` → open `/join/<token>` with another account
 - [x] Another member's cap → **403**: `curl -X PUT $B/v1/groups/$G/members/<member2 id>/spending-cap -H "authorization: Bearer $T1" -H 'content-type: application/json' -d '{"capVnd":100000}'`
