@@ -20,7 +20,7 @@ Test accounts (seeded once at boot): `member1@atp-demo.test` … `member4@atp-de
 
 ## Checklist on the URL
 
-All items run on 2026-12-11 against the URL below, with the four test accounts of `PA3.md`.
+All items run on 2026-12-11 against the URL below, with the four test accounts of `PA3.md`. The search item was run again on 2026-12-15 with a query that tests the midday break; its line gives both results.
 
 ```sh
 B=https://web-production-a59ea95a.up.railway.app

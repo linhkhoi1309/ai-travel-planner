@@ -89,7 +89,7 @@ A group has a total; members join by an invite link; each member sets a cap for 
 
 ## 6. Model and cost
 
-Anthropic **Claude Haiku 5.5** (`claude-haiku-5-5`), called only from the backend. The key lives in the backend's environment and never in the browser bundle. One plan costs **about $0.0061** on average over three real plans, at $0.10 per million input tokens and $0.50 per million output tokens. The arithmetic is in [README, "Cost of one plan"](README.md#cost-of-one-plan) and [AI-LOG.md](AI-LOG.md).
+Anthropic **Claude Haiku 5.5** (`claude-haiku-5-5`), called only from the backend. The key lives in the backend's environment and never in the browser bundle. One plan costs **about $0.0093**: $0.1117933 for the 12 plans of the committed dev-set run (§3), at $0.10 per million input tokens and $0.50 per million output tokens. An earlier average over three plans, before menus and travel minutes went into the prompts, was $0.0061. The arithmetic is in [README, "Cost of one plan"](README.md#cost-of-one-plan) and [AI-LOG.md](AI-LOG.md).
 
 ## 7. Tests first: where to look
 
