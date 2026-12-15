@@ -375,3 +375,11 @@ Asked for: deploy `main` on Railway, run every item of `docs/DEPLOY.md` on the U
 Kept: one Railway service from the repository with a volume at `/data`, the variables of `docs/DEPLOY.md`, a random `SESSION_SECRET` and `DEMO_PASSWORD`. A script ran the checklist through the same requests the screens send: search (a midday break absent at 12:30), detail, invite, 403 on another member's cap, a real plan (10 candidates, the pinned place in, the removed one out, 409 before confirmation), 404 and no plans for member 2 before Save, the same `planId` on a second Save, and a 422 naming each of the five rules after a `PATCH`, `V5_RAIN` with the live forecast at 69%. No `sk-ant` in the served JavaScript; the four credits are in it.
 Changed: the first build failed with `EBUSY` on `node_modules/.vite`: Railway's builder installs first with a cache mount there, and our `npm ci` then tries to delete `node_modules`. `railway.json` builds with `npm install --include=dev` instead. The first agent call then answered 503: the key had been piped from PowerShell, which put a byte order mark (U+FEFF) in front of it; it was set again byte for byte and compared by length.
 Rejected: ticking the checklist from the unit tests alone. Every item was run on the URL, and the rain rule was tried only after checking that the forecast had an hour above 60%.
+
+## 2026-12-11 — CI builds the screens; npm audit fix (Khoi)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: go through "What we did not manage" in the self-assessment and fix what matters for PA#3.
+Kept: a `Build` step (`npm run build`) at the end of CI, listed in README and CLAUDE.md with the other commands. `npm audit fix` for a critical `cross-spawn` advisory (command injection on Windows) and a low `minimatch` one, lockfile only; all checks and the 429 tests pass after it.
+Changed: the critical advisory was found only in Railway's build log. CI's `npm audit --omit=dev --audit-level=high` passes because both packages are dev tooling, so it never showed; it is fixed anyway because we work on Windows.
+Rejected: a `Content-Security-Policy`, a sign-in rate limit and persistent 429 limits now; PA#3 does not score them and they belong with PA#4's hardening. Splitting old commits that mix parts: the rubric counts a rebuilt history as mixed anyway.

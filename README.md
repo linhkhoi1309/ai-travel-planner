@@ -26,6 +26,7 @@ These are the exact commands CI runs, in this order. Each one must pass before a
 | Format check     | `npm run format:check`                    |
 | Type check       | `npm run typecheck`                       |
 | Tests            | `npm test`                                |
+| Build            | `npm run build`                           |
 
 `npm run format` rewrites files to fix formatting.
 
