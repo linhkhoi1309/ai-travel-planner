@@ -62,3 +62,8 @@ jobs:
 
       - name: Tests
         run: npm test
+
+      # The screens Railway serves. A broken web build would otherwise show up
+      # only as a failed deploy.
+      - name: Build
+        run: npm run build
