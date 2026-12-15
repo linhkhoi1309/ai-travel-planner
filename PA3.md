@@ -2,23 +2,21 @@
 
 AI Travel Planner, CSC13114, class 23KTPM1. Team: Nguyen Hoang Gia Bao (23127157), Luong Linh Khoi (23127396). Submitted from the `pa3` tag.
 
-> **Draft.** Every line marked **⏳ TO FILL** must be replaced before the `pa3` tag. Search this file for `TO FILL`; it must find nothing at submission.
-
 ## 1. The deployment and the test accounts
 
-- **URL:** ⏳ TO FILL (task 3.4, Bao): the Railway URL.
+- **URL:** **<https://web-production-a59ea95a.up.railway.app>** (Railway, deployed from this repository). Every item of the checklist in [`docs/DEPLOY.md`](docs/DEPLOY.md) was run on it on 2026-12-11.
 - **Test accounts:** four members of one group. They hold no real data. Anyone who reads this repository can sign in with them.
 
-| Member | Email                   | Password                                                  | In group                                           |
-| ------ | ----------------------- | --------------------------------------------------------- | -------------------------------------------------- |
-| 1      | `member1@atp-demo.test` | ⏳ TO FILL (task 3.4: the `DEMO_PASSWORD` set on Railway) | "PA3 demo group", total 2,000,000 VND; cap 500,000 |
-| 2      | `member2@atp-demo.test` | same password                                             | same group; cap 300,000                            |
-| 3      | `member3@atp-demo.test` | same password                                             | same group; cap 400,000                            |
-| 4      | `member4@atp-demo.test` | same password                                             | same group; cap 250,000 (the lowest cap)           |
+| Member | Email                   | Password         | In group                                           |
+| ------ | ----------------------- | ---------------- | -------------------------------------------------- |
+| 1      | `member1@atp-demo.test` | `atp-68m889dywq` | "PA3 demo group", total 2,000,000 VND; cap 500,000 |
+| 2      | `member2@atp-demo.test` | same password    | same group; cap 300,000                            |
+| 3      | `member3@atp-demo.test` | same password    | same group; cap 400,000                            |
+| 4      | `member4@atp-demo.test` | same password    | same group; cap 250,000 (the lowest cap)           |
 
 The accounts are seeded once at boot ([`src/seedDemo.ts`](src/seedDemo.ts)); the password is a Railway variable, never in the code. Deployment and the checks run on the URL: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-**Spending, given that the accounts are public.** The model key is limited to **$5 per month** in the Anthropic Console, on a $5 prepaid balance with auto-reload off, so API calls stop when it runs out (README, "Model and spending cap"). One plan costs about $0.0061 on Claude Haiku 5.5, so the cap covers about 800 plans. Each plan is also bounded in code by 12 tool calls, 90 seconds and 2 repair rounds.
+**Spending, given that the accounts are public.** The model key is limited to **$5 per month** in the Anthropic Console, on a $5 prepaid balance with auto-reload off, so API calls stop when it runs out (README, "Model and spending cap"). One plan costs about $0.0093 on Claude Haiku 5.5 (the dev-set run, §3), so the cap covers about 530 plans. Each plan is also bounded in code by 12 tool calls, 90 seconds and 2 repair rounds.
 
 ## 2. The place data
 
@@ -34,7 +32,7 @@ The product owners' shared data, **[DuyITLOR/ai-travel-planner `data/`](https://
 
 ## 4. The screen recording
 
-⏳ TO FILL (task 3.5, Bao): a link to a recording of up to 5 minutes, showing one group plan from the request to Save on the deployment.
+[Recording on Google Drive](https://drive.google.com/file/d/1jqTYK8A1zFz7VMMMWn_sSH5VGoT_m17W/view?usp=sharing) (58 s, no sound), made on the deployment on 2026-12-15 as `member1@atp-demo.test` in "PA3 demo group": the request for 2026-12-16, 09:00–20:00; 11 candidates, the War Remnants Museum pinned and the Fine Arts Museum removed, then confirm; the schedule with the pinned museum first and the removed one absent, all five checks passing and 175,000 VND per person from `compute_cost` against the lowest cap of 250,000; Save, and the plan in "Saved plans" as plan #3. The recording shows the page only, not the address bar.
 
 ## 5. How the rules are met
 
@@ -91,7 +89,7 @@ A group has a total; members join by an invite link; each member sets a cap for 
 
 ## 6. Model and cost
 
-Anthropic **Claude Haiku 5.5** (`claude-haiku-5-5`), called only from the backend. The key lives in the backend's environment and never in the browser bundle. One plan costs **about $0.0061** on average over three real plans, at $0.10 per million input tokens and $0.50 per million output tokens. The arithmetic is in [README, "Cost of one plan"](README.md#cost-of-one-plan) and [AI-LOG.md](AI-LOG.md).
+Anthropic **Claude Haiku 5.5** (`claude-haiku-5-5`), called only from the backend. The key lives in the backend's environment and never in the browser bundle. One plan costs **about $0.0093**: $0.1117933 for the 12 plans of the committed dev-set run (§3), at $0.10 per million input tokens and $0.50 per million output tokens. An earlier average over three plans, before menus and travel minutes went into the prompts, was $0.0061. The arithmetic is in [README, "Cost of one plan"](README.md#cost-of-one-plan) and [AI-LOG.md](AI-LOG.md).
 
 ## 7. Tests first: where to look
 
@@ -116,8 +114,6 @@ Each part's tests landed in a commit before its code, and no test was changed in
 | The agent command                       | `32514cb`, `c3eb3a7`            | task 3.1      |
 
 ## 8. What we did not manage
-
-⏳ TO FILL at submission. Known so far:
 
 - Lunar public holidays (Tết, Hùng Kings' Day) are not marked by `get_weather`'s `is_holiday`; only the fixed-date holidays are.
 - No rate limit on sign-in yet (noted for PA#4).
