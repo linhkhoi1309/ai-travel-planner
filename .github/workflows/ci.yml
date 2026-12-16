@@ -5,13 +5,17 @@ on:
   push:
     branches: [main]
     tags: ['*']
+  # Repeated runs of one commit for PA4.md (rubric criterion 1).
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request cancels its older run; a manual repeat run
+  # waits for the one before it instead, so three repeats all finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -67,3 +71,51 @@ jobs:
       # only as a failed deploy.
       - name: Build
         run: npm run build
+
+  # The eval gate (PA#4 criterion 1). The agent plans the dev requests here,
+  # with the real model, and eval.mjs scores what this job produced, never a
+  # plans.jsonl from the repository. Any exit code but 0 fails the job; this
+  # job is a required check on main.
+  eval:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # eval.mjs, the dev set and the product owners' data, byte for byte as
+      # published (checked against the travel-eval zip of 2026-12-10 and
+      # DuyITLOR/ai-travel-planner data/ at 50d277c).
+      - name: Published files unchanged
+        run: sha256sum --strict -c published.sha256
+
+      # The key comes from the repository's secrets, never from a file.
+      - name: Agent on the dev set
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run agent -- --data data --requests travel-eval/dev-set/requests.jsonl --out out/dev
+
+      - name: Eval on the dev set
+        run: >-
+          node travel-eval/eval.mjs --data data
+          --requests travel-eval/dev-set/requests.jsonl
+          --plans out/dev/plans.jsonl --tools out/dev/tool-log.jsonl
+          --json out/dev/eval-summary.json
+
+      # Plans, tool log and summary of this run, for the repeated runs and the
+      # cost in PA4.md. Uploaded also when the gate is red.
+      - name: Keep the run
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/
+          if-no-files-found: ignore
