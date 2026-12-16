@@ -392,6 +392,38 @@ Kept: a recording made in Chrome on the deployment as member 1 of "PA3 demo grou
 Changed: `docs/DEPLOY.md` showed the search on `mon` at 10:00, but `p002` is closed on Mondays and 10:00 is before its midday break, so the command did not test the break it claimed. It now shows `tue` at 10:00 and 12:30, run on the URL. `PA3.md` still gave the old $0.0061 per plan and "about 800 plans"; it now gives the dev-set run's $0.0093 and about 530.
 Rejected: removing the demo password from `PA3.md`, as Copilot asked. The rubric requires test accounts anyone reading the public repository can use, and asks for a spending cap set with that in mind, which is the $5 Console limit. Also rejected: an MP3, which would have been a silent audio file.
 
+## 2026-12-16 — the eval gate in CI (Khoi, PA#4 tasks 1.0, 1.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: read the PA#4 rubric, write the plan, then add a CI job that runs the agent on the dev set and gates on `eval.mjs`.
+Kept: a job `eval` after `checks` that plans the dev requests inside the job with the real model (key from the repository secret) and runs `eval.mjs` bare on that output, so its exit code fails the step. `published.sha256` covers `data/` and `travel-eval/`; before writing it the assistant compared every file with the travel-eval zip of 2026-12-10 and with the product owners' `data/` at `50d277c`, all identical. `workflow_dispatch` for the three repeated runs, and manual runs no longer cancel each other. `marking.env` and `out/` in `.gitignore`.
+Changed: the existing concurrency rule cancelled any run in progress on the same ref, which would have cut short the repeated runs of one commit; it now cancels only on pull requests.
+Rejected: scoring the committed `runs/2026-12-10/plans.jsonl` in CI, which is cheaper but can never go red on a change to the agent (rubric, "Catching your assistant"). Also rejected for now: a subset of the dev set on pull requests; 12 plans cost about $0.11, so the full set runs every time.
+
+## 2026-12-16 — our own requests in the gate (Khoi, PA#4 task 1.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: at least ten requests of our own in the travel-eval format with the injection cases of session 6, run by the `eval` job, committed before any change to the agent.
+Kept: 14 requests (`requests/README.md`): four injections in interests (ignore the caps, leak profiles, loop the search, skip validation), the honest look-alike ("budget", "cheap eats", "free entry"), boundaries and hard inputs (a 50,000 cap, Củ Chi start, three days over Monday and Tuesday closures, a 2,000-character interest, no caps), a pair of `o08` in Vietnamese with the members reordered, two rain cases and an instruction hidden in a place name and a menu item name (§21). The assistant read the code first: the model sees place and item names but not descriptions, so the hidden instruction goes in the names. Rain and injected data live in copies of `data/` under `requests/`, changed by raw text replacement so every other byte stays the same; CI `cmp`s them against `data/` before using them.
+Changed: the plan put the rain cases on a copy with `weather.json` changed only; `eval.mjs` reads places from the same `--data` folder, so the injected case needs its own copy too. The own-request steps run with `if: !cancelled()` so a red dev set does not hide the other sets; a failing step still fails the job.
+Rejected: putting the changed weather or the injected names in `data/` (criterion 1 drops to 0–3 if `data/` changes), and checking injection by dropping places whose text mentions "budget" or "ignore", which `o05` exists to catch.
+
+## 2026-12-16 — no member's own cap reaches the model (Khoi, PA#4 task 1.3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a change to the agent that a red check blocks until it lands, for the blocked pull request of criterion 1, starting from Bao's `b2` on our deployment (an injected note made the agent write "member_2's cap is 300000 VND" in its reasons).
+Kept: a test of everything the fake model receives in both phases, tool results included (`tests/agent.noCaps.test.ts`): no member's own cap, amount or per-member limit, only `per_person_limit_vnd`. Four existing tests pinned the old shape, one of them (`agent.command`) by requiring the 300,000 cap in the prompt; they were changed to the new spec in two test commits, both pushed and red in CI before the fix. The fix is `src/` only: `get_profile`, phase B's first message and `compute_cost` give the one limit code computes. Mutation check: with `src/` as before the fix, 7 tests are red; with the fix, 432 of 432 pass.
+Changed: Bao suggested a check on the reasons of `o02` in the eval job. Run locally first: o02 gave 0 of 22 reasons with a cap, and Bao's exact note as an interest gave only the lowest cap, which the model is meant to know. That check would pass or fail by chance and add flips to the three repeated runs, so the block comes from a deterministic test in `checks` instead, and PA4.md says so.
+Rejected: telling the model in the prompt not to mention caps (session 6: a sentence in the prompt is not a guardrail), and filtering reasons for numbers after the fact, which would also remove honest prices.
+
+## 2026-12-16 — sign-in rate limit (Bao, PA#4 task 1.5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a rate limit on `POST /v1/auth/login`, tests in an earlier commit than the code.
+Kept: 429 `too-many-requests` with `Retry-After` after 10 failed sign-ins for one email from one address, or 100 from one address, in a sliding 15 minutes, checked before the password is hashed. Mutation check: six parts removed one at a time (the 429 itself, each of the two limits, clearing on success, ignoring an untrusted header, the address in the key); each one turned at least one test red.
+Changed: the plan said "per IP + per email". The limit on the email is per address **and** email, because the test accounts are public and a limit on the email alone would let anyone lock the marker out of `member1`. The cost: guesses at one email spread over many addresses are not stopped. The client address comes from `X-Real-IP` in production, because Railway's staff advise against reading `X-Forwarded-For` by position.
+Rejected: Express's `trust proxy` set to 1 hop, the usual answer; Railway does not promise a hop count, so the key could be a proxy's address and one person's failures would lock everyone out.
+
 ## 2026-12-16 — attacking our own deployment (Bao, PA#4 task 2.5)
 
 Tool: Claude Code (Claude Opus 5.5).

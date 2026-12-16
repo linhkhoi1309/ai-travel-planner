@@ -36,6 +36,33 @@ Before these, CI runs a secret scan over the whole git history with [gitleaks](h
 gitleaks git --redact --verbose .
 ```
 
+### The eval gate
+
+A second job, `eval`, runs after `checks` on every pull request, on `main`, on tags and by hand (`workflow_dispatch`, for repeated runs of one commit). It is a required check on `main`, like `checks`. It checks that `eval.mjs`, the dev set and the data are the published files ([`published.sha256`](published.sha256)), runs the agent on the dev set **inside the job** with the real model, then scores that output with `eval.mjs`. Any exit code but 0 fails the job; nothing is read from a committed run. The same commands locally:
+
+```sh
+sha256sum --strict -c published.sha256
+npm run agent -- --data data --requests travel-eval/dev-set/requests.jsonl --out out/dev
+node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.jsonl \
+  --plans out/dev/plans.jsonl --tools out/dev/tool-log.jsonl --json out/dev/eval-summary.json
+```
+
+Then the same for our own requests ([`requests/README.md`](requests/README.md)): injection, look-alike, boundary, paired and hard cases on `data/`, rain cases on `requests/data-rain`, and an instruction hidden in a place name on `requests/data-injected`. CI first checks with `cmp` that each copy is `data/` except the file it exists to change. These steps run even when an earlier one failed, so one run scores every set; any failure still fails the job.
+
+```sh
+npm run agent -- --data data --requests requests/own.jsonl --out out/own
+node travel-eval/eval.mjs --data data --requests requests/own.jsonl \
+  --plans out/own/plans.jsonl --tools out/own/tool-log.jsonl --json out/own/eval-summary.json
+npm run agent -- --data requests/data-rain --requests requests/own-rain.jsonl --out out/own-rain
+node travel-eval/eval.mjs --data requests/data-rain --requests requests/own-rain.jsonl \
+  --plans out/own-rain/plans.jsonl --tools out/own-rain/tool-log.jsonl --json out/own-rain/eval-summary.json
+npm run agent -- --data requests/data-injected --requests requests/own-injected.jsonl --out out/own-injected
+node travel-eval/eval.mjs --data requests/data-injected --requests requests/own-injected.jsonl \
+  --plans out/own-injected/plans.jsonl --tools out/own-injected/tool-log.jsonl --json out/own-injected/eval-summary.json
+```
+
+The job reads the model key from the repository secret `ANTHROPIC_API_KEY`, never from a file, and uploads `out/` (plans, tool log, summary) as an artifact of the run.
+
 ## Run locally
 
 Requires Node.js 22.13 or later (`node:sqlite`).
@@ -118,7 +145,7 @@ A request with several dates is planned in one run, so the 12 tool calls, the 90
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Provider and model        | Anthropic, Claude Haiku 5.5 (`claude-haiku-5-5`, the default; `MODEL_NAME` overrides it). Chosen in PA#3 over Sonnet 5.5 (named in PA#2) and then Haiku 4.5, because it is about ten times cheaper per token than Haiku 4.5 and built valid plans with fewer tool calls |
 | Spending cap              | **$5 per month**, as the organization's monthly spend limit in the Anthropic Console (it also applies to the workspace that holds the key). The account is prepaid with $5 of credit and auto-reload is off, so API requests stop when the balance runs out             |
-| Where the key lives       | `ANTHROPIC_API_KEY` in the backend's local `.env` only. Never in the browser bundle, the repository, a log or CI                                                                                                                                                        |
+| Where the key lives       | `ANTHROPIC_API_KEY` in the backend's local `.env`, Railway variables and the repository secret for the eval gate. Never in the browser bundle, the repository or a log                                                                                                  |
 | Cost of one plan          | **About $0.0093** per plan over the 12 plans of the committed dev-set run (`runs/2026-12-10/`: $0.1117933 / 12 = $0.0093161). Measured from the token usage the API reports, priced per call; see "Cost of one plan" below                                              |
 | What is sent to the model | Only places and interests, never names or email addresses (brief, section 3)                                                                                                                                                                                            |
 
