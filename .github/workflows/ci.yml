@@ -72,6 +72,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Fixed rule 5: the key stays in the backend. The built screens must not
+      # contain a key, the variable's name or the model host. Fails on an empty
+      # build too, so it cannot pass by checking nothing.
+      - name: No model key in the built screens
+        run: |
+          test -n "$(ls -A web/dist)"
+          ! grep -rIl -E 'sk-ant-|ANTHROPIC|api\.anthropic\.com' web/dist
+
   # The eval gate (PA#4 criterion 1). The agent plans the dev requests here,
   # with the real model, and eval.mjs scores what this job produced, never a
   # plans.jsonl from the repository. Any exit code but 0 fails the job; this
