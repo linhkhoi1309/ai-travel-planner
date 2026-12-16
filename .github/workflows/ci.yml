@@ -84,7 +84,13 @@ jobs:
   # with the real model, and eval.mjs scores what this job produced, never a
   # plans.jsonl from the repository. Any exit code but 0 fails the job; this
   # job is a required check on main.
+  #
+  # It runs on pull requests, tags and manual runs, not again on a push to
+  # main: main is strict, so every merge was already scored by this job on a
+  # branch up to date with main, and the second run of the same code only
+  # spent model credit. `checks` still runs on main.
   eval:
+    if: ${{ github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') }}
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
