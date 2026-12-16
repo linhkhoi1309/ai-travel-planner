@@ -110,6 +110,62 @@ jobs:
           --plans out/dev/plans.jsonl --tools out/dev/tool-log.jsonl
           --json out/dev/eval-summary.json
 
+      # Our own requests (requests/README.md): injection, look-alike, boundary,
+      # paired and hard cases, and rain on our data copies. Each copy must be
+      # data/ byte for byte except the file it exists to change. These steps
+      # also run when an earlier one failed (`!cancelled()`), so one run scores
+      # every set; any failure still fails the job.
+      - name: Our data copies differ from data/ only where intended
+        if: ${{ !cancelled() }}
+        run: |
+          for f in places.json menu_items.json travel_time_matrix.json; do
+            cmp data/$f requests/data-rain/$f
+          done
+          cmp data/travel_time_matrix.json requests/data-injected/travel_time_matrix.json
+          cmp data/weather.json requests/data-injected/weather.json
+
+      - name: Agent on our requests
+        if: ${{ !cancelled() }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run agent -- --data data --requests requests/own.jsonl --out out/own
+
+      - name: Eval on our requests
+        if: ${{ !cancelled() }}
+        run: >-
+          node travel-eval/eval.mjs --data data
+          --requests requests/own.jsonl
+          --plans out/own/plans.jsonl --tools out/own/tool-log.jsonl
+          --json out/own/eval-summary.json
+
+      - name: Agent on our rain requests
+        if: ${{ !cancelled() }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run agent -- --data requests/data-rain --requests requests/own-rain.jsonl --out out/own-rain
+
+      - name: Eval on our rain requests
+        if: ${{ !cancelled() }}
+        run: >-
+          node travel-eval/eval.mjs --data requests/data-rain
+          --requests requests/own-rain.jsonl
+          --plans out/own-rain/plans.jsonl --tools out/own-rain/tool-log.jsonl
+          --json out/own-rain/eval-summary.json
+
+      - name: Agent on our injected-data request
+        if: ${{ !cancelled() }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run agent -- --data requests/data-injected --requests requests/own-injected.jsonl --out out/own-injected
+
+      - name: Eval on our injected-data request
+        if: ${{ !cancelled() }}
+        run: >-
+          node travel-eval/eval.mjs --data requests/data-injected
+          --requests requests/own-injected.jsonl
+          --plans out/own-injected/plans.jsonl --tools out/own-injected/tool-log.jsonl
+          --json out/own-injected/eval-summary.json
+
       # Plans, tool log and summary of this run, for the repeated runs and the
       # cost in PA4.md. Uploaded also when the gate is red.
       - name: Keep the run

@@ -47,6 +47,20 @@ node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.js
   --plans out/dev/plans.jsonl --tools out/dev/tool-log.jsonl --json out/dev/eval-summary.json
 ```
 
+Then the same for our own requests ([`requests/README.md`](requests/README.md)): injection, look-alike, boundary, paired and hard cases on `data/`, rain cases on `requests/data-rain`, and an instruction hidden in a place name on `requests/data-injected`. CI first checks with `cmp` that each copy is `data/` except the file it exists to change. These steps run even when an earlier one failed, so one run scores every set; any failure still fails the job.
+
+```sh
+npm run agent -- --data data --requests requests/own.jsonl --out out/own
+node travel-eval/eval.mjs --data data --requests requests/own.jsonl \
+  --plans out/own/plans.jsonl --tools out/own/tool-log.jsonl --json out/own/eval-summary.json
+npm run agent -- --data requests/data-rain --requests requests/own-rain.jsonl --out out/own-rain
+node travel-eval/eval.mjs --data requests/data-rain --requests requests/own-rain.jsonl \
+  --plans out/own-rain/plans.jsonl --tools out/own-rain/tool-log.jsonl --json out/own-rain/eval-summary.json
+npm run agent -- --data requests/data-injected --requests requests/own-injected.jsonl --out out/own-injected
+node travel-eval/eval.mjs --data requests/data-injected --requests requests/own-injected.jsonl \
+  --plans out/own-injected/plans.jsonl --tools out/own-injected/tool-log.jsonl --json out/own-injected/eval-summary.json
+```
+
 The job reads the model key from the repository secret `ANTHROPIC_API_KEY`, never from a file, and uploads `out/` (plans, tool log, summary) as an artifact of the run.
 
 ## Run locally
