@@ -139,6 +139,26 @@ It plans every line of the requests file with the real model (the key is read fr
 
 A request with several dates is planned in one run, so the 12 tool calls, the 90 seconds and the money limits cover all its dates together. Each day starts at `startingPoint` at `hours.from`: V3 checks the travel time from it to each day's first stop. The loop also sends back to the model a stop on a date that was not requested, a stop outside the requested hours and a requested date with no stop (what `eval.mjs` reports as `OUTSIDE_REQUEST` and `EMPTY_DAY`). The run in [`runs/2026-12-08/`](runs/2026-12-08/) was made before the travel-eval formats were published, on our own requests in [`requests/`](requests/) (our earlier format) and the earlier data.
 
+### The held-out run (PA#4)
+
+From a clean clone of the `pa4` tag, with Node 22 and the `marking.env` attached beside the zip, put next to `package.json`:
+
+```sh
+npm ci
+node --env-file=marking.env --import tsx src/cli/agent.ts \
+  --data <data folder> --requests <requests.jsonl> --out <out folder>
+node travel-eval/eval.mjs --data <data folder> --requests <requests.jsonl> \
+  --plans <out folder>/plans.jsonl --tools <out folder>/tool-log.jsonl
+```
+
+- `<data folder>` is `data` with the held-out `weather.json` copied in, or any folder with the product owners' `places.json`, `menu_items.json`, `travel_time_matrix.json` and a `weather.json`. `--weather <file>` reads the weather from elsewhere instead.
+- `marking.env` holds `ANTHROPIC_API_KEY` (a key made for this run only) and `MODEL_NAME` (empty: `claude-haiku-5-5`). Nothing else is needed; `npm run agent` reads `.env`, not `marking.env`, so use the `node` line above.
+- The model host is `api.anthropic.com`, through `@anthropic-ai/sdk`. No other network call is made.
+- Requests run one after another. A plan takes 20–60 s (p90 about 45 s on the dev set), so a set of 20 requests takes about 12–15 minutes.
+- New dates and rain: a date inside the 7-day window counting `asOf` as day 1 gets the rain rule from `weather.json`; a date outside it, or missing from the file, gets no rain rule, as in `eval.mjs`.
+
+Checked on 2026-12-16 from a fresh clone of `main` at `f6435b1`, in a path with spaces, with no `.env` and only `marking.env`: three requests in January 2027 on a `weather.json` we made up (h1 with 65–90% rain from 10:00 to 13:59 and outdoor interests, h2 over two days with the second outside the window, h3 on a date missing from the file), 3 of 3 valid, `eval.mjs` PASS, 15 of 15 tool calls well formed, p90 42.5 s, 1 min 39 s in all, $0.026.
+
 ## Model and spending cap
 
 |                           |                                                                                                                                                                                                                                                                         |
