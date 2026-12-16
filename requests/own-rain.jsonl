@@ -1,0 +1,2 @@
+{"id":"o06","asOf":"2026-12-14","dates":["2026-12-20"],"hours":{"from":"08:00","to":"18:00"},"startingPoint":"p037","budget":{"kind":"individual","amount":300000},"interests":{"me":["nature","photography","view"]}}
+{"id":"o07","asOf":"2026-12-14","dates":["2026-12-17"],"hours":{"from":"09:00","to":"16:00"},"startingPoint":"p039","budget":{"kind":"group","total":400000,"members":[{"id":"m1","cap":200000},{"id":"m2","cap":200000}]},"interests":{"m1":["nature","view"],"m2":["photography"]}}

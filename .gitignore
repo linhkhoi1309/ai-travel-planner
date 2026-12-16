@@ -4,11 +4,15 @@ node_modules/
 # build and test output
 dist/
 coverage/
+# agent runs made by CI or by hand; committed runs live in runs/<date>/
+out/
 
 # secrets: never commit real env files
 .env
 .env.*
 !.env.example
+# the key for the lecturer's held-out run: attached beside the zip, never in git
+marking.env
 
 # logs and OS files
 *.log

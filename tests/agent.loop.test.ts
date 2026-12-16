@@ -439,18 +439,21 @@ describe('what each phase is told at the start', () => {
     });
   });
 
-  it("gives phase B each member's interests and limits as member_n, so it need not call get_profile", async () => {
+  it("gives phase B each member's interests as member_n and the per-person limit, so it need not call get_profile", async () => {
     const { model, deps, ctx } = setup([final(VALID)]);
 
     await build(buildInput(), ctx, deps, newBudget());
 
-    expect(JSON.parse(firstUserText(model))).toMatchObject({
+    const first = JSON.parse(firstUserText(model));
+    expect(first).toMatchObject({
       members: [
-        { member: 'member_1', interests: ['history', 'food'], cap_vnd: 300_000 },
-        { member: 'member_2', interests: ['nightlife'], cap_vnd: 150_000 },
+        { member: 'member_1', interests: ['history', 'food'] },
+        { member: 'member_2', interests: ['nightlife'] },
       ],
+      per_person_limit_vnd: 150_000,
       group_total_vnd: 1_000_000,
     });
+    expect(first.members[0]).not.toHaveProperty('cap_vnd');
   });
 });
 

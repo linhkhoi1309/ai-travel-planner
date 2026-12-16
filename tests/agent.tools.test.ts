@@ -155,11 +155,11 @@ describe('get_profile', () => {
     member: 'member_1',
     interests: ['history', 'food'],
     visited_place_ids: ['f05'],
-    amount_vnd: null,
-    cap_vnd: 300_000,
   };
 
-  it('returns every member as member_n with "all", with interests, visited places and limits', () => {
+  // No member's own cap or amount: only the one per-person limit code computes
+  // (docs/self-attack.md, b2; tests/agent.noCaps.test.ts).
+  it('returns every member as member_n with "all", with interests, visited places and the per-person limit', () => {
     expect(ok('get_profile', { member: 'all' })).toEqual({
       members: [
         PROFILE_1,
@@ -167,10 +167,9 @@ describe('get_profile', () => {
           member: 'member_2',
           interests: ['nightlife'],
           visited_place_ids: [],
-          amount_vnd: null,
-          cap_vnd: 150_000,
         },
       ],
+      per_person_limit_vnd: 150_000,
       group_total_vnd: 1_000_000,
     });
   });
@@ -178,6 +177,7 @@ describe('get_profile', () => {
   it('returns one member when asked for member_n', () => {
     expect(ok('get_profile', { member: 'member_1' })).toEqual({
       members: [PROFILE_1],
+      per_person_limit_vnd: 150_000,
       group_total_vnd: 1_000_000,
     });
   });
@@ -407,7 +407,7 @@ describe('get_weather', () => {
 });
 
 describe('compute_cost', () => {
-  it('adds up the chosen items in code and applies the session budgets', () => {
+  it("adds up the chosen items in code and gives only the per-person limit, no member's own cap", () => {
     const out = ok('compute_cost', {
       stops: [
         stop('f01', '08:00', '09:00', ['f01-m1']),
@@ -415,15 +415,12 @@ describe('compute_cost', () => {
       ],
     });
 
-    expect(out).toMatchObject({
+    expect(out).toEqual({
+      stops: expect.any(Array),
       per_person_vnd: 90_000,
       group_vnd: 180_000,
-      lowest_cap_vnd: 150_000,
+      per_person_limit_vnd: 150_000,
       group_total_vnd: 1_000_000,
-      members: [
-        { member: 'member_1', spent_vnd: 90_000, limit_vnd: 150_000 },
-        { member: 'member_2', spent_vnd: 90_000, limit_vnd: 150_000 },
-      ],
     });
     expect(JSON.stringify(out)).not.toContain('Alice');
   });

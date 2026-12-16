@@ -4,7 +4,7 @@
 // ("Tool-call log"). No schema has a userId or groupId field; get_profile's
 // `member` only picks among the session's own members.
 import { z } from 'zod';
-import { computeCost } from '../../cost.js';
+import { computeCost, perPersonLimitVnd } from '../../cost.js';
 import { hasOpeningHours, isOpenAt, periodsOn, toMinutes, weekdayOf } from '../../data/hours.js';
 import type { Place } from '../../data/types.js';
 import { validatePlan } from '../../validator/index.js';
@@ -78,7 +78,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'get_profile',
     description:
-      'The interests, visited places and money limits of the members of the group being planned for. member is "all" for everyone, or one of member_1…member_n.',
+      'The interests and visited places of the members of the group being planned for, and the per-person spending limit every member must stay within. member is "all" for everyone, or one of member_1…member_n.',
     input: z.strictObject({ member: z.string().min(1) }),
     run: ({ member }, ctx) => {
       const profile = groupProfile(ctx);
@@ -88,7 +88,11 @@ export const TOOLS: Tool[] = [
         const refs = ctx.members.map((_, i) => memberRef(i)).join(', ');
         throw new ToolError(`unknown member ${member}; the members are ${refs}, or "all"`);
       }
-      return { members: one, group_total_vnd: profile.group_total_vnd };
+      return {
+        members: one,
+        per_person_limit_vnd: profile.per_person_limit_vnd,
+        group_total_vnd: profile.group_total_vnd,
+      };
     },
   }),
 
@@ -199,7 +203,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'compute_cost',
     description:
-      "What the chosen items cost: per stop, per person and for the group, with each member's limit, the lowest cap and the group total. stops are in the answer's format. The only source of money figures; never add prices yourself.",
+      "What the chosen items cost: per stop, per person and for the group, with the per-person limit and the group total. stops are in the answer's format. The only source of money figures; never add prices yourself.",
     input: z.strictObject({ stops: Stops }),
     run: ({ stops }, ctx) => {
       const cost = computeCost(toSchedule(stops).stops, toPlanContext(ctx));
@@ -211,13 +215,9 @@ export const TOOLS: Tool[] = [
         })),
         per_person_vnd: cost.perPersonVnd,
         group_vnd: cost.groupVnd,
-        lowest_cap_vnd: cost.lowestCapVnd,
+        // One limit for everyone, computed in code; never a member's own cap.
+        per_person_limit_vnd: perPersonLimitVnd(toPlanContext(ctx)),
         group_total_vnd: cost.groupTotalVnd,
-        members: cost.members.map((m) => ({
-          member: m.member,
-          spent_vnd: m.spentVnd,
-          limit_vnd: m.limitVnd,
-        })),
       };
     },
   }),
