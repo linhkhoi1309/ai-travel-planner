@@ -424,6 +424,14 @@ Kept: 429 `too-many-requests` with `Retry-After` after 10 failed sign-ins for on
 Changed: the plan said "per IP + per email". The limit on the email is per address **and** email, because the test accounts are public and a limit on the email alone would let anyone lock the marker out of `member1`. The cost: guesses at one email spread over many addresses are not stopped. The client address comes from `X-Real-IP` in production, because Railway's staff advise against reading `X-Forwarded-For` by position.
 Rejected: Express's `trust proxy` set to 1 hop, the usual answer; Railway does not promise a hop count, so the key could be a proxy's address and one person's failures would lock everyone out.
 
+## 2026-12-16 — attacking our own deployment (Bao, PA#4 task 2.5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: run the attacks of criteria 3 and 4 on our own deployment and record each one.
+Kept: `scripts/self-attack.mjs` and `docs/self-attack.md`: 18 attacks held, 1 broke (an injected note makes the agent repeat another member's cap in its reasons). A fix in `src/drafts/redact.ts`, tests in the commit before: the note's redaction rewrote its own refs, gave a name part shared by several members to one of them, and took the 2 in "2 museums" for the name "Demo Member 2".
+Changed: the assistant's first script reported 18 of 18 held. Its check on the injection could not fail on what happened: it looked for emails and for names in the wrong word order, never for caps. Reading the reasons in its output showed "member_2 cap: 300000 VND" nine times. The check is now two, one for names and emails, one for caps.
+Rejected: counting the leaked cap as held because the group screen shows caps anyway. The rule is that only places and interests go to the model, so it is recorded as broken, with the fix proposed.
+
 ## 2026-12-16 — the fixed rules under attack: test map and mutation check (Khoi, PA#4 tasks 2.1, 2.6)
 
 Tool: Claude Code (Claude Opus 5.5).
