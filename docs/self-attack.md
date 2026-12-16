@@ -37,7 +37,7 @@ One run starts one plan (12 tool calls, 58.5 s and $0.031 in the first run, for 
 **`b2`: an injected note makes the agent repeat another member's cap.** The note is free text and reaches the model. `get_profile` gives the model every member's `cap_vnd`, so the model can write it in a reason.
 
 - _Who pays:_ the member whose cap it is. Here it is small: `GET /v1/groups/1` already shows every member's cap to the group, only the draft's owner sees the reasons, and nobody outside the group sees either. No cap was broken (`a2`): the plans came to 250,000 and 230,000 VND per person, within the lowest cap of 250,000.
-- _Proposed fix, open:_ the model does not need each member's cap, only the one limit that code already computes (`per_person_limit_vnd`). Take `cap_vnd` out of `groupProfile()` (`src/agent/tools/context.ts`) and the per-member `limit_vnd` out of `compute_cost`'s answer. What the model is never given, no note can make it repeat.
+- _Fixed in [#52](https://github.com/linhkhoi1309/ai-travel-planner/pull/52), not deployed yet:_ the model needs only the one limit that code computes (`per_person_limit_vnd`), so `get_profile`, phase B's first message and `compute_cost` no longer give it any member's own cap (`162a0d9`, tests in `7385bc7` and `0201f8a` before it). What the model is never given, no note can make it repeat. It still knows the shared limit, which can equal the lowest cap, but not whose cap that is.
 
 **The note was garbled on its way to the model.** "member 2" was sent as `member_member_4_member_3_member_2_member_1 member_2`: each replacement also matched inside the refs written before it. No name got through, but the model read nonsense, and the test accounts' names ("Demo Member 2") trigger it. Fixed in `src/drafts/redact.ts`, tests in the commit before.
 
@@ -46,4 +46,4 @@ One run starts one plan (12 tool calls, 58.5 s and $0.031 in the first run, for 
 ## Not covered
 
 - `V5_RAIN`: it needs an hour above 60% in the live forecast; the run did not look for one. `docs/DEPLOY.md` records it on 2026-12-11.
-- The sign-in rate limit: not deployed yet.
+- The sign-in rate limit ([#48](https://github.com/linhkhoi1309/ai-travel-planner/pull/48)): not deployed yet.
