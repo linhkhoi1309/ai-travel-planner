@@ -23,7 +23,7 @@ npm run build         # the screens, into web/dist
 npm run dev           # http://localhost:3000, stop with Ctrl+C
 ```
 
-CI runs the audit, the four checks and the build, in this order, as separate steps (after a gitleaks secret scan). README, CI and this file list the same commands; change all three together.
+CI runs the audit, the four checks and the build, in this order, as separate steps (after a gitleaks secret scan). Then the `eval` job checks `published.sha256`, runs the agent on the dev set with the real model (key from the repository secret) and runs `eval.mjs` on that output. README, CI and this file list the same commands; change all three together.
 
 ## Conventions
 
