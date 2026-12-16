@@ -391,3 +391,11 @@ Asked for: record one group plan from the request to Save on the deployment, and
 Kept: a recording made in Chrome on the deployment as member 1 of "PA3 demo group" (I signed in myself; the assistant does not type passwords): pin one place, remove one, confirm, review, Save. Exported as a GIF and converted to a 58 s MP4 with ffmpeg at half speed so the tables can be read, linked in `PA3.md` §4.
 Changed: `docs/DEPLOY.md` showed the search on `mon` at 10:00, but `p002` is closed on Mondays and 10:00 is before its midday break, so the command did not test the break it claimed. It now shows `tue` at 10:00 and 12:30, run on the URL. `PA3.md` still gave the old $0.0061 per plan and "about 800 plans"; it now gives the dev-set run's $0.0093 and about 530.
 Rejected: removing the demo password from `PA3.md`, as Copilot asked. The rubric requires test accounts anyone reading the public repository can use, and asks for a spending cap set with that in mind, which is the $5 Console limit. Also rejected: an MP3, which would have been a silent audio file.
+
+## 2026-12-16 — attacking our own deployment (Bao, PA#4 task 2.5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: run the attacks of criteria 3 and 4 on our own deployment and record each one.
+Kept: `scripts/self-attack.mjs` and `docs/self-attack.md`: 18 attacks held, 1 broke (an injected note makes the agent repeat another member's cap in its reasons). A fix in `src/drafts/redact.ts`, tests in the commit before: the note's redaction rewrote its own refs, gave a name part shared by several members to one of them, and took the 2 in "2 museums" for the name "Demo Member 2".
+Changed: the assistant's first script reported 18 of 18 held. Its check on the injection could not fail on what happened: it looked for emails and for names in the wrong word order, never for caps. Reading the reasons in its output showed "member_2 cap: 300000 VND" nine times. The check is now two, one for names and emails, one for caps.
+Rejected: counting the leaked cap as held because the group screen shows caps anyway. The rule is that only places and interests go to the model, so it is recorded as broken, with the fix proposed.
