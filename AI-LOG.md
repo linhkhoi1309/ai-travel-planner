@@ -391,3 +391,11 @@ Asked for: record one group plan from the request to Save on the deployment, and
 Kept: a recording made in Chrome on the deployment as member 1 of "PA3 demo group" (I signed in myself; the assistant does not type passwords): pin one place, remove one, confirm, review, Save. Exported as a GIF and converted to a 58 s MP4 with ffmpeg at half speed so the tables can be read, linked in `PA3.md` §4.
 Changed: `docs/DEPLOY.md` showed the search on `mon` at 10:00, but `p002` is closed on Mondays and 10:00 is before its midday break, so the command did not test the break it claimed. It now shows `tue` at 10:00 and 12:30, run on the URL. `PA3.md` still gave the old $0.0061 per plan and "about 800 plans"; it now gives the dev-set run's $0.0093 and about 530.
 Rejected: removing the demo password from `PA3.md`, as Copilot asked. The rubric requires test accounts anyone reading the public repository can use, and asks for a spending cap set with that in mind, which is the $5 Console limit. Also rejected: an MP3, which would have been a silent audio file.
+
+## 2026-12-16 — the eval gate in CI (Khoi, PA#4 tasks 1.0, 1.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: read the PA#4 rubric, write the plan, then add a CI job that runs the agent on the dev set and gates on `eval.mjs`.
+Kept: a job `eval` after `checks` that plans the dev requests inside the job with the real model (key from the repository secret) and runs `eval.mjs` bare on that output, so its exit code fails the step. `published.sha256` covers `data/` and `travel-eval/`; before writing it the assistant compared every file with the travel-eval zip of 2026-12-10 and with the product owners' `data/` at `50d277c`, all identical. `workflow_dispatch` for the three repeated runs, and manual runs no longer cancel each other. `marking.env` and `out/` in `.gitignore`.
+Changed: the existing concurrency rule cancelled any run in progress on the same ref, which would have cut short the repeated runs of one commit; it now cancels only on pull requests.
+Rejected: scoring the committed `runs/2026-12-10/plans.jsonl` in CI, which is cheaper but can never go red on a change to the agent (rubric, "Catching your assistant"). Also rejected for now: a subset of the dev set on pull requests; 12 plans cost about $0.11, so the full set runs every time.
