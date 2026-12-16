@@ -31,3 +31,30 @@ describe('redactNote', () => {
     expect(redactNote('mail x.y@example.com please', MEMBERS)).toBe('mail [email] please');
   });
 });
+
+// Found by attacking our own deployment (docs/self-attack.md): "member 2"
+// reached the model as "member_member_4_member_3_member_2_member_1 member_2".
+describe('redactNote with names like those of the test accounts', () => {
+  const DEMO = ['Demo Member 1', 'Demo Member 2', 'Demo Member 3'];
+
+  it('never rewrites a ref it has just written, or one the user typed', () => {
+    expect(redactNote('Demo Member 2 and member_3 like art', DEMO)).toBe(
+      'member_2 and member_3 like art',
+    );
+  });
+
+  it('a name part that several members share names nobody in particular', () => {
+    expect(redactNote('ask member 2', DEMO)).toBe('ask [name] 2');
+    expect(redactNote('Nguyen is vegetarian', ['An Nguyen', 'Binh Nguyen'])).toBe(
+      '[name] is vegetarian',
+    );
+  });
+
+  it('a number in a name is not a name', () => {
+    expect(redactNote('2 museums and 1 café', DEMO)).toBe('2 museums and 1 café');
+  });
+
+  it('still replaces a name joined to other text by an underscore', () => {
+    expect(redactNote('Binh_Tran', ['Do Van An', 'Binh Tran'])).toBe('member_2_member_2');
+  });
+});
