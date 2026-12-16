@@ -1,0 +1,1 @@
+{"id":"o14","asOf":"2026-12-14","dates":["2026-12-18"],"hours":{"from":"17:00","to":"23:30"},"startingPoint":"p017","budget":{"kind":"group","total":600000,"members":[{"id":"m1","cap":150000},{"id":"m2"}]},"interests":{"m1":["nightlife","view"],"m2":["music"]}}
