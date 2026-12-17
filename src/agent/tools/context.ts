@@ -2,6 +2,7 @@
 // and the database (web) or from a request line (agent command), never from
 // the model's arguments. Names, emails and user ids stay here; the model only
 // ever sees member_1…member_n.
+import { perPersonLimitVnd } from '../../cost.js';
 import type { Place, PlaceData, Weekday } from '../../data/types.js';
 import type { DayStart, PlanContext, WeatherSource } from '../../plan/context.js';
 
@@ -48,16 +49,20 @@ export function memberRef(index: number): string {
   return `member_${index + 1}`;
 }
 
-/** The group as the model may see it: member_n, interests, visited places and money limits; never names or emails. */
+/**
+ * The group as the model may see it: member_n, interests and visited places,
+ * and money only as the one per-person limit code computes. Never names or
+ * emails, and never a member's own cap or amount: the model needs only the
+ * limit, and what it is never sent it cannot repeat (docs/self-attack.md, b2).
+ */
 export function groupProfile(ctx: ToolContext) {
   return {
     members: ctx.members.map((m, i) => ({
       member: memberRef(i),
       interests: m.interests,
       visited_place_ids: m.visitedPlaceIds,
-      amount_vnd: m.amountVnd,
-      cap_vnd: m.capVnd,
     })),
+    per_person_limit_vnd: perPersonLimitVnd(toPlanContext(ctx)),
     group_total_vnd: ctx.groupTotalVnd,
   };
 }

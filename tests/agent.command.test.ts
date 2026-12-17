@@ -240,15 +240,17 @@ describe('the agent command', () => {
     expect(plan!.valid).toBe(true);
   });
 
-  it('gives the model the members as member_n with their caps, the group total and their interests', async () => {
+  it("gives the model the members as member_n with their interests, the per-person limit and the group total, never a member's own cap", async () => {
     const clock = new FakeClock();
     const { model } = await run([{ id: 'r1', ...GROUP_REQUEST }], planScript(clock, VALID), clock);
 
     // get_profile's result goes back to the model in the next request.
     const sent = JSON.stringify(model.requests);
     expect(sent).toMatch(/member_1.*history.*food/);
-    expect(sent).toMatch(/300000/);
-    expect(sent).toMatch(/150000/);
+    // Caps 300,000 and 150,000, total 1,000,000: the limit is 150,000, and
+    // member_1's own 300,000 is never sent (docs/self-attack.md, b2).
+    expect(sent).toMatch(/per_person_limit_vnd\\":150000/);
+    expect(sent).not.toMatch(/300000/);
     expect(sent).toMatch(/1000000/);
   });
 

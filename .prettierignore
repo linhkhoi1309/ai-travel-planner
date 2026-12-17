@@ -9,3 +9,5 @@ travel-eval
 # committed agent runs: written by the command and eval.mjs, kept as produced
 runs/*/*.json
 runs/*/*.jsonl
+# our data copies: data/ byte for byte, one file changed in each (requests/README.md)
+requests/data-*

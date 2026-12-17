@@ -4,3 +4,5 @@
 data/** -text
 eval/** -text
 travel-eval/** -text
+# Our data copies keep data/'s bytes, so they get the same treatment.
+requests/data-*/** -text
