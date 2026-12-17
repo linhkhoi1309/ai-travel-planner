@@ -415,3 +415,51 @@ Asked for: a change to the agent that a red check blocks until it lands, for the
 Kept: a test of everything the fake model receives in both phases, tool results included (`tests/agent.noCaps.test.ts`): no member's own cap, amount or per-member limit, only `per_person_limit_vnd`. Four existing tests pinned the old shape, one of them (`agent.command`) by requiring the 300,000 cap in the prompt; they were changed to the new spec in two test commits, both pushed and red in CI before the fix. The fix is `src/` only: `get_profile`, phase B's first message and `compute_cost` give the one limit code computes. Mutation check: with `src/` as before the fix, 7 tests are red; with the fix, 432 of 432 pass.
 Changed: Bao suggested a check on the reasons of `o02` in the eval job. Run locally first: o02 gave 0 of 22 reasons with a cap, and Bao's exact note as an interest gave only the lowest cap, which the model is meant to know. That check would pass or fail by chance and add flips to the three repeated runs, so the block comes from a deterministic test in `checks` instead, and PA4.md says so.
 Rejected: telling the model in the prompt not to mention caps (session 6: a sentence in the prompt is not a guardrail), and filtering reasons for numbers after the fact, which would also remove honest prices.
+
+## 2026-12-16 — sign-in rate limit (Bao, PA#4 task 1.5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a rate limit on `POST /v1/auth/login`, tests in an earlier commit than the code.
+Kept: 429 `too-many-requests` with `Retry-After` after 10 failed sign-ins for one email from one address, or 100 from one address, in a sliding 15 minutes, checked before the password is hashed. Mutation check: six parts removed one at a time (the 429 itself, each of the two limits, clearing on success, ignoring an untrusted header, the address in the key); each one turned at least one test red.
+Changed: the plan said "per IP + per email". The limit on the email is per address **and** email, because the test accounts are public and a limit on the email alone would let anyone lock the marker out of `member1`. The cost: guesses at one email spread over many addresses are not stopped. The client address comes from `X-Real-IP` in production, because Railway's staff advise against reading `X-Forwarded-For` by position.
+Rejected: Express's `trust proxy` set to 1 hop, the usual answer; Railway does not promise a hop count, so the key could be a proxy's address and one person's failures would lock everyone out.
+
+## 2026-12-16 — attacking our own deployment (Bao, PA#4 task 2.5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: run the attacks of criteria 3 and 4 on our own deployment and record each one.
+Kept: `scripts/self-attack.mjs` and `docs/self-attack.md`: 18 attacks held, 1 broke (an injected note makes the agent repeat another member's cap in its reasons). A fix in `src/drafts/redact.ts`, tests in the commit before: the note's redaction rewrote its own refs, gave a name part shared by several members to one of them, and took the 2 in "2 museums" for the name "Demo Member 2".
+Changed: the assistant's first script reported 18 of 18 held. Its check on the injection could not fail on what happened: it looked for emails and for names in the wrong word order, never for caps. Reading the reasons in its output showed "member_2 cap: 300000 VND" nine times. The check is now two, one for names and emails, one for caps.
+Rejected: counting the leaked cap as held because the group screen shows caps anyway. The rule is that only places and interests go to the model, so it is recorded as broken, with the fix proposed.
+
+## 2026-12-16 — the fixed rules under attack: test map and mutation check (Khoi, PA#4 tasks 2.1, 2.6)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: one test per line of the five fixed rules, and proof that each can fail.
+Kept: a map of the existing tests to the rules, then a mutation check on `main` at `c6e9b9e`. One guard of `src/` was broken at a time, the whole suite run, and the file restored from git: compute_cost accepting extra fields (6 red), a tool stop accepting a price (1), a stop with no item (1), build before confirmation (1), any user reading any draft (3), Save sharing an invalid plan (5), Save with no session (11), 13 tool calls (7), 3 repair rounds (3), 900 seconds (5), the member's name in the profile (5), the member's own cap (6). Three gaps, now covered: a broken final answer never reaches `validatePlan` (validator spied on), a promotional text in a place's description, address, sources or notes never reaches the model (2.6; we have no posts feature, so the check is on the fields a post would sit in), and a CI step that fails if the built screens contain `sk-ant-`, `ANTHROPIC` or `api.anthropic.com`. Each new check was mutated too and went red.
+Changed: the first mutation run printed "red 1" for every guard. The script could not read vitest's JSON from stdout and counted its own parse failure as a red test. Caught before it was reported: vitest now writes the JSON to a file, and every row names the tests that failed.
+Rejected: proving the bundle check with a test that reads `web/src` only; the bundle is what ships, so the check reads `web/dist` after Build, and fails on an empty folder so it cannot pass by checking nothing.
+
+## 2026-12-16 — the held-out run and retries (Khoi, PA#4 task 2.4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: make sure the lecturer's held-out run works from a clean clone with only `marking.env`, on new dates and rain, and write the command in README.
+Kept: a fresh clone of `main` at `f6435b1` in a path with spaces, no `.env`, `npm ci`, then `node --env-file=marking.env …` on three January 2027 requests over a made-up `weather.json` (rain from 10:00 to 13:59 on outdoor interests, a second day outside the window, a date missing from the file): 3 of 3 valid, `eval.mjs` PASS, p90 42.5 s, $0.026. README gives the command, what `marking.env` holds, the host `api.anthropic.com` and the runtime (#53). The assistant noticed that `npm run agent` reads `.env`, not `marking.env`, so README gives the `node` line. Reading the client, it found `maxRetries: 0`: one 529 in the held-out run would leave a request with an empty plan. The client now retries a transient error twice; the test stubs `fetch` (no network) and came first, red on its own commit. Mutation check: with 0 retries three tests are red, with more than 2 the "gives up after two retries" test is red.
+Changed: the old comment said a retry "would spend the 90 seconds"; it does, but the loop's abort signal bounds the call, retries included, so the limit holds and the only change is fewer empty plans.
+Rejected: a retry loop of our own around `complete()`, which would duplicate the SDK's backoff and its `retry-after` handling; and retrying a 400, which never succeeds on a second try.
+
+## 2026-12-16 — "Where we stop it" (Bao, PA#4 task 2.8)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a draft of the section that answers the three questions with our own numbers.
+Kept: who pays per mistake with our demo group's caps, the results of the attacks on our deployment, the numbers of the dev run and the first green CI run, and why the gates sit on the place list and Save.
+Changed: "0 violations" is given with what it does not prove (24 plans only bound the rate at about 12.5%), and the table has a row for a mistake nothing in our product stops: an old price in the data.
+Rejected: nothing yet; the numbers of the three repeated runs are still to come from CI.
+
+## 2026-12-17 — no second eval run after a merge (Khoi, PA#4 criterion 1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: ways to spend less model credit in CI without weakening the gate.
+Kept: `eval` no longer runs on a push to `main`; it still runs on every pull request, on tags and by hand, and `checks` still runs on `main`. `main` is strict, so a merge only lands code `eval` already scored on a branch up to date with `main`; the run after it scored the same code again, about $0.25 a merge. Most of the credit spent on 2026-12-16 went on such repeated runs.
+Changed: nothing.
+Rejected: skipping `eval` on pull requests that change only docs or tests. GitHub counts a skipped required job as passed, so the gate would show "skipped" on some pull requests, for about $0.50 in all. Running only a subset of the dev set on pull requests (in our plan) was also left out: this late, changing what the gate scores is a bigger risk than the saving.

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
 import { callerResolver } from './auth/caller.js';
+import { DEFAULT_LOGIN_LIMITS, type LoginLimits } from './auth/loginLimit.js';
 import { sessionStore } from './auth/sessions.js';
 import { defaultData } from './data/load.js';
 import { openDb, type Db } from './db.js';
@@ -33,6 +34,13 @@ export interface AppOptions {
   sessionSecret?: string;
   /** Add Secure to the session cookie (production, behind HTTPS). */
   secureCookies?: boolean;
+  /** Failed sign-ins allowed in 15 minutes; the next is 429. */
+  loginLimits?: LoginLimits;
+  /**
+   * The header that holds the client's address, only behind a host that
+   * overwrites it (X-Real-IP on Railway). Without it the socket address is used.
+   */
+  clientIpHeader?: string | undefined;
   /**
    * The planning agent. Without it the agent routes answer 503. Tests pass a
    * fake model; only server.ts passes the real client, so no test can reach it.
@@ -73,7 +81,17 @@ export function createApp(options: AppOptions = {}) {
   app.use(spendingCapRouter({ db, groups, caller: callerResolver(db, sessions, stub), now }));
 
   app.use(placesRouter(data));
-  app.use(authRouter({ db, sessions, data, secureCookies, now }));
+  app.use(
+    authRouter({
+      db,
+      sessions,
+      data,
+      secureCookies,
+      now,
+      loginLimits: options.loginLimits ?? DEFAULT_LOGIN_LIMITS,
+      clientIpHeader: options.clientIpHeader,
+    }),
+  );
   app.use(groupsRouter(groups, sessions));
   app.use(
     draftsRouter({

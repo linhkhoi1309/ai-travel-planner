@@ -4,6 +4,7 @@
 // token for curl. Names and emails stay here and never reach the model.
 import express, { Router } from 'express';
 import { z } from 'zod';
+import { clientIp, loginLimiter, type LoginLimits } from '../auth/loginLimit.js';
 import { currentUser, requireUser } from '../auth/middleware.js';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '../auth/password.js';
 import {
@@ -33,10 +34,15 @@ export interface AuthDeps {
   data: PlaceData;
   secureCookies: boolean;
   now: () => Date;
+  loginLimits: LoginLimits;
+  /** The header our host puts the client's address in; undefined: use the socket. */
+  clientIpHeader: string | undefined;
 }
 
-export function authRouter({ db, sessions, data, secureCookies, now }: AuthDeps): Router {
+export function authRouter(deps: AuthDeps): Router {
+  const { db, sessions, data, secureCookies, now } = deps;
   const router = Router();
+  const limiter = loginLimiter(deps.loginLimits, now);
   const json = express.json({ limit: '10kb' });
   const auth = requireUser(sessions);
 
@@ -73,6 +79,15 @@ export function authRouter({ db, sessions, data, secureCookies, now }: AuthDeps)
 
   router.post('/v1/auth/login', json, (req, res) => {
     const parsed = Login.safeParse(req.body);
+    const ip = clientIp(req, deps.clientIpHeader);
+    const email = parsed.success ? parsed.data.email : null;
+    // Before the password is hashed: a refused try costs nothing and learns nothing.
+    const wait = limiter.retryAfter(ip, email);
+    if (wait > 0) {
+      res.set('Retry-After', String(wait));
+      sendProblem(res, 'too-many-requests', 'Too many failed sign-ins; try again later.');
+      return;
+    }
     const row = parsed.success
       ? (db
           .prepare('SELECT id, email, name, password_hash FROM users WHERE email = ?')
@@ -85,9 +100,11 @@ export function authRouter({ db, sessions, data, secureCookies, now }: AuthDeps)
       row?.password_hash ?? DUMMY_HASH,
     );
     if (!row || !ok) {
+      limiter.failed(ip, email);
       sendProblem(res, 'invalid-credentials', 'The email or the password is wrong.');
       return;
     }
+    limiter.succeeded(ip, row.email);
     const token = sessions.create(row.id);
     setSessionCookie(res, token, secureCookies);
     res.json({ user: { id: row.id, email: row.email, name: row.name }, token });
