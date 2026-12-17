@@ -440,6 +440,14 @@ Kept: a map of the existing tests to the rules, then a mutation check on `main` 
 Changed: the first mutation run printed "red 1" for every guard. The script could not read vitest's JSON from stdout and counted its own parse failure as a red test. Caught before it was reported: vitest now writes the JSON to a file, and every row names the tests that failed.
 Rejected: proving the bundle check with a test that reads `web/src` only; the bundle is what ships, so the check reads `web/dist` after Build, and fails on an empty folder so it cannot pass by checking nothing.
 
+## 2026-12-16 — the held-out run and retries (Khoi, PA#4 task 2.4)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: make sure the lecturer's held-out run works from a clean clone with only `marking.env`, on new dates and rain, and write the command in README.
+Kept: a fresh clone of `main` at `f6435b1` in a path with spaces, no `.env`, `npm ci`, then `node --env-file=marking.env …` on three January 2027 requests over a made-up `weather.json` (rain from 10:00 to 13:59 on outdoor interests, a second day outside the window, a date missing from the file): 3 of 3 valid, `eval.mjs` PASS, p90 42.5 s, $0.026. README gives the command, what `marking.env` holds, the host `api.anthropic.com` and the runtime (#53). The assistant noticed that `npm run agent` reads `.env`, not `marking.env`, so README gives the `node` line. Reading the client, it found `maxRetries: 0`: one 529 in the held-out run would leave a request with an empty plan. The client now retries a transient error twice; the test stubs `fetch` (no network) and came first, red on its own commit. Mutation check: with 0 retries three tests are red, with more than 2 the "gives up after two retries" test is red.
+Changed: the old comment said a retry "would spend the 90 seconds"; it does, but the loop's abort signal bounds the call, retries included, so the limit holds and the only change is fewer empty plans.
+Rejected: a retry loop of our own around `complete()`, which would duplicate the SDK's backoff and its `retry-after` handling; and retrying a 400, which never succeeds on a second try.
+
 ## 2026-12-17 — no second eval run after a merge (Khoi, PA#4 criterion 1)
 
 Tool: Claude Code (Claude Opus 5.5).
