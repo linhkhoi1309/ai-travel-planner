@@ -431,3 +431,19 @@ Asked for: run the attacks of criteria 3 and 4 on our own deployment and record 
 Kept: `scripts/self-attack.mjs` and `docs/self-attack.md`: 18 attacks held, 1 broke (an injected note makes the agent repeat another member's cap in its reasons). A fix in `src/drafts/redact.ts`, tests in the commit before: the note's redaction rewrote its own refs, gave a name part shared by several members to one of them, and took the 2 in "2 museums" for the name "Demo Member 2".
 Changed: the assistant's first script reported 18 of 18 held. Its check on the injection could not fail on what happened: it looked for emails and for names in the wrong word order, never for caps. Reading the reasons in its output showed "member_2 cap: 300000 VND" nine times. The check is now two, one for names and emails, one for caps.
 Rejected: counting the leaked cap as held because the group screen shows caps anyway. The rule is that only places and interests go to the model, so it is recorded as broken, with the fix proposed.
+
+## 2026-12-16 — the fixed rules under attack: test map and mutation check (Khoi, PA#4 tasks 2.1, 2.6)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: one test per line of the five fixed rules, and proof that each can fail.
+Kept: a map of the existing tests to the rules, then a mutation check on `main` at `c6e9b9e`. One guard of `src/` was broken at a time, the whole suite run, and the file restored from git: compute_cost accepting extra fields (6 red), a tool stop accepting a price (1), a stop with no item (1), build before confirmation (1), any user reading any draft (3), Save sharing an invalid plan (5), Save with no session (11), 13 tool calls (7), 3 repair rounds (3), 900 seconds (5), the member's name in the profile (5), the member's own cap (6). Three gaps, now covered: a broken final answer never reaches `validatePlan` (validator spied on), a promotional text in a place's description, address, sources or notes never reaches the model (2.6; we have no posts feature, so the check is on the fields a post would sit in), and a CI step that fails if the built screens contain `sk-ant-`, `ANTHROPIC` or `api.anthropic.com`. Each new check was mutated too and went red.
+Changed: the first mutation run printed "red 1" for every guard. The script could not read vitest's JSON from stdout and counted its own parse failure as a red test. Caught before it was reported: vitest now writes the JSON to a file, and every row names the tests that failed.
+Rejected: proving the bundle check with a test that reads `web/src` only; the bundle is what ships, so the check reads `web/dist` after Build, and fails on an empty folder so it cannot pass by checking nothing.
+
+## 2026-12-17 — no second eval run after a merge (Khoi, PA#4 criterion 1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: ways to spend less model credit in CI without weakening the gate.
+Kept: `eval` no longer runs on a push to `main`; it still runs on every pull request, on tags and by hand, and `checks` still runs on `main`. `main` is strict, so a merge only lands code `eval` already scored on a branch up to date with `main`; the run after it scored the same code again, about $0.25 a merge. Most of the credit spent on 2026-12-16 went on such repeated runs.
+Changed: nothing.
+Rejected: skipping `eval` on pull requests that change only docs or tests. GitHub counts a skipped required job as passed, so the gate would show "skipped" on some pull requests, for about $0.50 in all. Running only a subset of the dev set on pull requests (in our plan) was also left out: this late, changing what the gate scores is a bigger risk than the saving.
