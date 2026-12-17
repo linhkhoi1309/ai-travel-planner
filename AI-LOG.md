@@ -448,6 +448,14 @@ Kept: a fresh clone of `main` at `f6435b1` in a path with spaces, no `.env`, `np
 Changed: the old comment said a retry "would spend the 90 seconds"; it does, but the loop's abort signal bounds the call, retries included, so the limit holds and the only change is fewer empty plans.
 Rejected: a retry loop of our own around `complete()`, which would duplicate the SDK's backoff and its `retry-after` handling; and retrying a 400, which never succeeds on a second try.
 
+## 2026-12-16 — "Where we stop it" (Bao, PA#4 task 2.8)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a draft of the section that answers the three questions with our own numbers.
+Kept: who pays per mistake with our demo group's caps, the results of the attacks on our deployment, the numbers of the dev run and the first green CI run, and why the gates sit on the place list and Save.
+Changed: "0 violations" is given with what it does not prove (24 plans only bound the rate at about 12.5%), and the table has a row for a mistake nothing in our product stops: an old price in the data.
+Rejected: nothing yet; the numbers of the three repeated runs are still to come from CI.
+
 ## 2026-12-17 — no second eval run after a merge (Khoi, PA#4 criterion 1)
 
 Tool: Claude Code (Claude Opus 5.5).
