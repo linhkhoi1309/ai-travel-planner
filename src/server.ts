@@ -32,6 +32,8 @@ createApp({
   db,
   sessionSecret,
   secureCookies: production,
+  // Railway's edge writes the client's address here, over anything the client sent.
+  clientIpHeader: production ? 'x-real-ip' : undefined,
   weather: () => forecast.get(),
   agent: model
     ? { model, onRunLog: fileRunLog(process.env.RUN_LOG_DIR ?? 'logs/runs') }

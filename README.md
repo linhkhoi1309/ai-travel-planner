@@ -38,7 +38,7 @@ gitleaks git --redact --verbose .
 
 ### The eval gate
 
-A second job, `eval`, runs after `checks` on every pull request, on `main`, on tags and by hand (`workflow_dispatch`, for repeated runs of one commit). It is a required check on `main`, like `checks`. It checks that `eval.mjs`, the dev set and the data are the published files ([`published.sha256`](published.sha256)), runs the agent on the dev set **inside the job** with the real model, then scores that output with `eval.mjs`. Any exit code but 0 fails the job; nothing is read from a committed run. The same commands locally:
+A second job, `eval`, runs after `checks` on every pull request, on tags and by hand (`workflow_dispatch`, for repeated runs of one commit). It is a required check on `main`, like `checks`, and `main` only takes a branch that is up to date with it, so `eval` does not run again after a merge: it already scored that code on the pull request. It checks that `eval.mjs`, the dev set and the data are the published files ([`published.sha256`](published.sha256)), runs the agent on the dev set **inside the job** with the real model, then scores that output with `eval.mjs`. Any exit code but 0 fails the job; nothing is read from a committed run. The same commands locally:
 
 ```sh
 sha256sum --strict -c published.sha256
