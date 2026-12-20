@@ -239,3 +239,13 @@ export interface PostComment {
   text: string;
   createdAt: string;
 }
+
+/** Another opted-in traveller (GET /v1/companions). */
+export interface CompanionMatch {
+  userId: number;
+  name: string;
+  interests: string[];
+  score: number;
+  reason: string;
+  source: 'model' | 'fallback';
+}
