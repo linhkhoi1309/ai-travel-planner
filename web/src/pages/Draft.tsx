@@ -1,7 +1,7 @@
 // The plan wizard: candidates → pin / remove / confirm (confirmation 1) →
 // schedule with spending per person, hand edits → Save (confirmation 2).
 // Everything here is the owner's private draft until Save.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -40,9 +40,15 @@ const LIMIT_TEXT: Record<string, string> = {
 export function ScheduleTable({
   stops,
   places,
+  stopAction,
+  notices,
 }: {
   stops: Stop[];
   places: Record<string, Place | null>;
+  /** Something to show at the end of a stop's line (Report on a saved plan). */
+  stopAction?: (index: number) => ReactNode;
+  /** Holiday notes by stop index (part 5). */
+  notices?: Map<number, string>;
 }) {
   return (
     <ol className="relative grid gap-3 border-l-2 border-primary/20 pl-5">
@@ -73,7 +79,11 @@ export function ScheduleTable({
                   <Sun className="size-3" aria-hidden /> Outdoor
                 </Badge>
               )}
+              {stopAction?.(i)}
             </div>
+            {notices?.has(i) && (
+              <p className="mt-1 text-xs text-warning">Public holiday: “{notices.get(i)}”</p>
+            )}
             {items.length > 0 && (
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {items.map((m) => `${m.name} (${vnd(m.price_vnd)})`).join(' · ')}
@@ -227,6 +237,22 @@ export function DraftPage({ id }: { id: string }) {
         </p>
       </div>
 
+      {draft.holidays && draft.holidays.length > 0 && (
+        <Alert tone="info" title={`Public holiday: ${draft.holidays.join(', ')}`}>
+          The agent was told the day is a holiday: expect crowds and changed hours.
+          {draft.holidayNotices && draft.holidayNotices.length > 0 ? (
+            <ul className="mt-1 list-disc pl-5">
+              {draft.holidayNotices.map((n) => (
+                <li key={n.stopIndex}>
+                  Stop {n.stopIndex + 1}, {draft.places[n.placeId]?.name ?? n.placeId}: “{n.note}”
+                </li>
+              ))}
+            </ul>
+          ) : (
+            ' No stop in this schedule has a holiday note.'
+          )}
+        </Alert>
+      )}
       {draft.limitReached && (
         <Alert tone="critical" title="Limit reached" live>
           {LIMIT_TEXT[draft.limitReached]}. This is the best draft so far
