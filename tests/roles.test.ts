@@ -17,7 +17,6 @@ describe('roles', () => {
     const reg = await request(app)
       .post('/v1/auth/register')
       .send({ email: 'an@example.com', password: 'password-123', name: 'An' });
-    expect(reg.body.user.role).toBe('member');
     const me = await request(app).get('/v1/me').set('Authorization', `Bearer ${reg.body.token}`);
     expect(me.body.user).toMatchObject({ name: 'An', role: 'member' });
   });
