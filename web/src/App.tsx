@@ -1,9 +1,10 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, type User } from './api';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from './api';
 import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageSkeleton } from './components/ui/skeleton';
+import { useMe } from './lib/me';
 import { toastError } from './lib/query';
 import { match, navigate, usePath } from './router';
 import { AuthPage } from './pages/Auth';
@@ -16,26 +17,12 @@ const GroupPage = lazy(() => import('./pages/Groups').then((m) => ({ default: m.
 const GroupsPage = lazy(() => import('./pages/Groups').then((m) => ({ default: m.GroupsPage })));
 const JoinPage = lazy(() => import('./pages/Groups').then((m) => ({ default: m.JoinPage })));
 const PlacePage = lazy(() => import('./pages/Place').then((m) => ({ default: m.PlacePage })));
+const MyPlacesPage = lazy(() =>
+  import('./pages/MyPlaces').then((m) => ({ default: m.MyPlacesPage })),
+);
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 
-/** The signed-in user, or null; undefined while the first check runs. */
-export function useMe(): User | null | undefined {
-  const me = useQuery({
-    queryKey: ['me'],
-    queryFn: async () => {
-      try {
-        return (await api<{ user: User }>('GET', '/v1/me')).user;
-      } catch (e) {
-        if (e instanceof ApiError && e.problem.status === 401) return null;
-        throw e;
-      }
-    },
-    retry: false,
-    staleTime: 5 * 60_000,
-  });
-  if (me.isError) return null;
-  return me.data;
-}
+export { useMe };
 
 export function App() {
   const path = usePath();
@@ -63,6 +50,7 @@ export function App() {
   else if ((m = match('/places/:id', path))) page = <PlacePage id={m.id!} />;
   else if (match('/signin', path)) page = <AuthPage onSignedIn={onSignedIn} />;
   else if (match('/profile', path)) page = needUser(<ProfilePage />);
+  else if (match('/me/places', path)) page = needUser(<MyPlacesPage />);
   else if (match('/groups', path)) page = needUser(<GroupsPage />);
   else if ((m = match('/groups/:id', path))) page = needUser(<GroupPage id={Number(m.id)} />);
   else if ((m = match('/join/:token', path))) page = needUser(<JoinPage token={m.token!} />);

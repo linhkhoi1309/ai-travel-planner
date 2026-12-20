@@ -159,6 +159,55 @@ function Stat({ icon: Icon, label, value }: { icon: typeof Wallet; label: string
   );
 }
 
+/** The group total, editable by the member who created the group (part 4). */
+function TotalCard({ group }: { group: GroupView }) {
+  const queryClient = useQueryClient();
+  const [total, setTotal] = useState<number | null>(group.totalVnd);
+  const save = useMutation({
+    mutationFn: () =>
+      api<GroupView & { affectedPlans: { planId: number }[] }>('PATCH', `/v1/groups/${group.id}`, {
+        totalVnd: total,
+      }),
+    onSuccess: (r) => {
+      void queryClient.invalidateQueries({ queryKey: ['group', group.id] });
+      if (r.affectedPlans.length) {
+        toast.warning('Total saved', {
+          description: `Plans now over the total: ${r.affectedPlans.map((p) => `#${p.planId}`).join(', ')}. They need checking again.`,
+        });
+      } else toast.success('Total saved');
+    },
+  });
+  return (
+    <Card>
+      <CardHeader
+        title="Group total"
+        description="You created this group, so you set its total. It cannot go below a member's cap."
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <CardContent className="grid gap-3">
+          <Field label="Total">
+            {(p) => <MoneyInput {...p} value={total} onChange={setTotal} required />}
+          </Field>
+          <ErrorBox error={save.error as ApiError | null} />
+          <Button
+            type="submit"
+            variant="outline"
+            loading={save.isPending}
+            disabled={total === group.totalVnd}
+          >
+            Save total
+          </Button>
+        </CardContent>
+      </form>
+    </Card>
+  );
+}
+
 function InviteCard({ groupId }: { groupId: number }) {
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -442,6 +491,8 @@ export function GroupPage({ id }: { id: number }) {
               </Table>
             </CardContent>
           </Card>
+
+          {g.canEditTotal && <TotalCard key={g.totalVnd} group={g} />}
 
           <Card>
             <CardHeader
