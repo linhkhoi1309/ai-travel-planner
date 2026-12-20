@@ -18,6 +18,7 @@ import { seedAppendixA } from './seed.js';
 import { WeatherUnavailableError } from './weather/openMeteo.js';
 import { noForecast, type WeatherProvider } from './weather/source.js';
 import { spendingCapRouter } from './routes/spendingCap.js';
+import { resolveVersion, type Version } from './version.js';
 
 export interface AppOptions {
   now?: () => Date;
@@ -50,9 +51,12 @@ export interface AppOptions {
   weather?: WeatherProvider;
   /** The built screens (web/dist); served only if the folder exists. */
   webDir?: string;
+  /** What GET /version answers; defaults to the host variable or .git (src/version.ts). */
+  version?: Version;
 }
 
 const DEFAULT_WEB_DIR = fileURLToPath(new URL('../web/dist/', import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 export function createApp(options: AppOptions = {}) {
   const now = options.now ?? (() => new Date());
@@ -107,6 +111,11 @@ export function createApp(options: AppOptions = {}) {
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  const version = options.version ?? resolveVersion(process.env, REPO_ROOT, now());
+  app.get('/version', (_req, res) => {
+    res.json(version);
   });
 
   // An unknown API path is a problem, never the page.
