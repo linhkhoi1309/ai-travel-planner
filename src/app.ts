@@ -19,6 +19,7 @@ import { WeatherUnavailableError } from './weather/openMeteo.js';
 import { noForecast, type WeatherProvider } from './weather/source.js';
 import { spendingCapRouter } from './routes/spendingCap.js';
 import { yourPlacesRouter } from './routes/yourPlaces.js';
+import { postsRouter } from './routes/posts.js';
 import { resolveVersion, type Version } from './version.js';
 
 export interface AppOptions {
@@ -99,6 +100,7 @@ export function createApp(options: AppOptions = {}) {
   );
   app.use(groupsRouter(groups, sessions));
   app.use(yourPlacesRouter({ db, sessions, data, now }));
+  app.use(postsRouter({ db, sessions, data, now }));
   app.use(
     draftsRouter({
       db,

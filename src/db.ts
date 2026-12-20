@@ -104,6 +104,33 @@ const MIGRATIONS: string[] = [
      UNIQUE (user_id, place_id)
    );
    CREATE INDEX reviews_place ON reviews (place_id);`,
+  `-- PA#5 part 9: posts. A promotion (business accounts only) is pending until
+   -- an admin approves it. The agent never reads these tables.
+   CREATE TABLE posts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL CHECK (kind IN ('moment', 'promo')),
+     status TEXT NOT NULL CHECK (status IN ('published', 'pending', 'approved', 'rejected')),
+     text TEXT NOT NULL,
+     place_id TEXT,
+     created_at TEXT NOT NULL,
+     reviewed_by INTEGER REFERENCES users(id),
+     reviewed_at TEXT
+   );
+   CREATE INDEX posts_status ON posts (status, created_at);
+   CREATE TABLE post_likes (
+     post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     PRIMARY KEY (post_id, user_id)
+   );
+   CREATE TABLE post_comments (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX post_comments_post ON post_comments (post_id, id);`,
 ];
 
 export type Db = DatabaseSync;
