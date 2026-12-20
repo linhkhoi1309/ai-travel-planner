@@ -49,7 +49,11 @@ function setup(
 async function traveller(app: App, name: string, interests: string[], optIn = true) {
   const res = await request(app)
     .post('/v1/auth/register')
-    .send({ email: `${name.toLowerCase()}@example.com`, password: 'password-123', name });
+    .send({
+      email: `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`,
+      password: 'password-123',
+      name,
+    });
   const auth = `Bearer ${res.body.token as string}`;
   await request(app).put('/v1/me/profile').set('Authorization', auth).send({ interests });
   if (optIn) {
