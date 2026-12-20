@@ -2,8 +2,32 @@
 // schedule with spending per person, hand edits → Save (confirmation 2).
 // Everything here is the owner's private draft until Save.
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Clock,
+  Lock,
+  Pin,
+  Share2,
+  Sun,
+  Trash2,
+  Umbrella,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { api, ApiError, vnd, type Draft, type Place, type Stop, type Violation } from '../api';
-import { Link } from '../App';
+import { Link } from '../components/Link';
+import { Alert } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
+import { Button, buttonClass } from '../components/ui/button';
+import { Card, CardContent, CardHeader } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { PageSkeleton } from '../components/ui/skeleton';
+import { Table, Td, Th } from '../components/ui/table';
+import { cn } from '../lib/cn';
+import { categoryLook } from '../lib/places';
 import { navigate } from '../router';
 import { ErrorBox, Violations } from './common';
 
@@ -21,39 +45,86 @@ export function ScheduleTable({
   places: Record<string, Place | null>;
 }) {
   return (
-    <table className="schedule">
-      <thead>
-        <tr>
-          <th>When</th>
-          <th>Place</th>
-          <th>Items</th>
-        </tr>
-      </thead>
-      <tbody>
-        {stops.map((s, i) => {
-          const p = places[s.place_id];
-          return (
-            <tr key={i}>
-              <td>
-                {s.date} {s.start}–{s.end}
-              </td>
-              <td>{p ? <Link to={`/places/${p.id}`}>{p.name}</Link> : s.place_id}</td>
-              <td>
-                {s.item_ids
-                  .map((id) => p?.menu?.find((m) => m.item_id === id)?.name ?? id)
-                  .join(', ')}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <ol className="relative grid gap-3 border-l-2 border-primary/20 pl-5">
+      {stops.map((s, i) => {
+        const p = places[s.place_id];
+        const items = s.item_ids
+          .map((id) => p?.menu?.find((m) => m.item_id === id))
+          .filter((m) => m !== undefined);
+        return (
+          <li key={i} className="relative">
+            <span
+              className="absolute top-1 -left-[27px] grid size-4 place-items-center rounded-full border-2 border-primary bg-card"
+              aria-hidden
+            />
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <span className="font-mono text-sm tabular-nums text-muted-foreground">
+                {s.start}–{s.end}
+              </span>
+              {p ? (
+                <Link to={`/places/${p.id}`} className="font-medium hover:text-primary">
+                  {p.name}
+                </Link>
+              ) : (
+                <span className="font-medium">{s.place_id}</span>
+              )}
+              {p?.indoor_outdoor === 'outdoor' && (
+                <Badge tone="warning">
+                  <Sun className="size-3" aria-hidden /> Outdoor
+                </Badge>
+              )}
+            </div>
+            {items.length > 0 && (
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {items.map((m) => `${m.name} (${vnd(m.price_vnd)})`).join(' · ')}
+              </p>
+            )}
+            {stops[i + 1] && stops[i + 1]!.date !== s.date && (
+              <p className="mt-2 text-xs font-medium text-muted-foreground">
+                Next day · {stops[i + 1]!.date}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Stepper({ step }: { step: 1 | 2 | 3 }) {
+  const steps = ['Confirm places', 'Review schedule', 'Save for the group'];
+  return (
+    <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Progress">
+      {steps.map((label, i) => {
+        const n = (i + 1) as 1 | 2 | 3;
+        const done = n < step;
+        const current = n === step;
+        return (
+          <li key={label} className="flex items-center gap-2">
+            <span
+              aria-current={current ? 'step' : undefined}
+              className={cn(
+                'grid size-7 place-items-center rounded-full border text-xs font-semibold',
+                done && 'border-primary bg-primary text-primary-foreground',
+                current && 'border-primary text-primary',
+                !done && !current && 'text-muted-foreground',
+              )}
+            >
+              {done ? <Check className="size-3.5" aria-hidden /> : n}
+            </span>
+            <span className={cn(current ? 'font-medium' : 'text-muted-foreground')}>{label}</span>
+            {n < 3 && <span className="mx-1 hidden h-px w-8 bg-border sm:block" aria-hidden />}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 type Mark = 'pin' | 'remove' | undefined;
 
 export function DraftPage({ id }: { id: string }) {
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [stops, setStops] = useState<Stop[]>([]);
@@ -93,18 +164,18 @@ export function DraftPage({ id }: { id: string }) {
     }
   };
 
-  if (!draft) return error ? <ErrorBox error={error} /> : <p>Loading…</p>;
+  if (!draft) return error ? <ErrorBox error={error} /> : <PageSkeleton />;
 
   const pinned = Object.keys(marks).filter((k) => marks[k] === 'pin');
   const removed = Object.keys(marks).filter((k) => marks[k] === 'remove');
 
   const confirmAndBuild = () =>
-    run('Building the schedule…', async () => {
+    run('The agent is building the schedule…', async () => {
       await api<Draft>('POST', `/v1/drafts/${id}/confirm-places`, { pinned, removed });
       show(await api<Draft>('POST', `/v1/drafts/${id}/build`));
     });
   const rebuild = () =>
-    run('Building the schedule…', async () =>
+    run('The agent is building the schedule…', async () =>
       show(await api<Draft>('POST', `/v1/drafts/${id}/build`)),
     );
   const saveEdits = () =>
@@ -115,6 +186,8 @@ export function DraftPage({ id }: { id: string }) {
     run('Saving…', async () => {
       if (dirty) await api<Draft>('PATCH', `/v1/drafts/${id}`, { schedule: { stops } });
       await api<{ planId: number }>('POST', `/v1/drafts/${id}/save`);
+      void queryClient.invalidateQueries({ queryKey: ['group', draft.groupId] });
+      toast.success('Saved and shared with the group');
       navigate(`/groups/${draft.groupId}`);
     });
 
@@ -130,253 +203,385 @@ export function DraftPage({ id }: { id: string }) {
         : [...s.item_ids, itemId],
     });
   };
+  const step: 1 | 2 | 3 = draft.status !== 'built' ? 1 : dirty || !draft.validation?.ok ? 2 : 3;
 
   return (
-    <section>
-      <p>
-        <Link to={`/groups/${draft.groupId}`}>← back to the group</Link>
-      </p>
-      <h1>
-        Draft for {draft.request.date}, {draft.request.start}–{draft.request.end}
-      </h1>
-      <p className="private">Private draft: the other members see nothing until you press Save.</p>
+    <div className="grid gap-6">
+      <Link
+        to={`/groups/${draft.groupId}`}
+        className={buttonClass('link', 'sm', 'w-fit text-muted-foreground')}
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Back to the group
+      </Link>
+      <div className="grid gap-3">
+        <h1 className="text-2xl font-semibold sm:text-3xl">
+          Plan for {draft.request.date}
+          <span className="ml-2 text-lg font-normal text-muted-foreground">
+            {draft.request.start}–{draft.request.end}
+          </span>
+        </h1>
+        <Stepper step={step} />
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Lock className="size-3.5" aria-hidden />
+          Private draft: the other members see nothing until you press Save.
+        </p>
+      </div>
+
       {draft.limitReached && (
-        <div className="limit" role="alert">
-          <strong>Limit reached:</strong> {LIMIT_TEXT[draft.limitReached]}. This is the best draft
-          so far
+        <Alert tone="critical" title="Limit reached" live>
+          {LIMIT_TEXT[draft.limitReached]}. This is the best draft so far
           {draft.problems.length > 0 && ', and it still has problems'}. Check it, fix it by hand,
           and Save only if the checks pass.
           {draft.problems.length > 0 && (
-            <ul>
+            <ul className="mt-1">
               {draft.problems.map((p, i) => (
                 <li key={i}>{p}</li>
               ))}
             </ul>
           )}
-        </div>
+        </Alert>
       )}
-      {busy && <p className="busy">{busy}</p>}
-      <ErrorBox error={error} />
+      <div aria-live="polite">
+        {busy && (
+          <Alert tone="info" title={busy}>
+            This can take up to 90 seconds.
+          </Alert>
+        )}
+      </div>
+      <ErrorBox error={saveViolations ? null : error} />
 
-      {draft.proposal && (
-        <details open={draft.status !== 'built'}>
-          <summary>
-            <h2>
-              1 · Candidates: pin the places you want, remove the ones you don't, then confirm
-            </h2>
-          </summary>
-          <ul className="candidates">
-            {draft.proposal.candidates.map((c) => {
-              const mark = marks[c.place_id];
-              const locked = draft.status === 'built';
-              return (
-                <li key={c.place_id} className={mark ?? ''}>
-                  <div>
-                    <strong>
-                      {c.place ? (
-                        <Link to={`/places/${c.place_id}`}>{c.place.name}</Link>
-                      ) : (
-                        c.place_id
-                      )}
-                    </strong>
-                    <span className="muted">
-                      {' '}
-                      · {c.place?.category} · {c.place?.district}
-                    </span>
-                  </div>
-                  <div>{c.reason}</div>
-                  <div className="muted">
-                    Scores: {c.scores.map((s) => `${s.member} ${s.score}/10`).join(', ')}
-                  </div>
-                  <div className="marks">
-                    <button
-                      disabled={locked}
-                      className={mark === 'pin' ? 'on' : ''}
-                      onClick={() =>
-                        setMarks({ ...marks, [c.place_id]: mark === 'pin' ? undefined : 'pin' })
-                      }
-                    >
-                      📌 Pin
-                    </button>
-                    <button
-                      disabled={locked}
-                      className={mark === 'remove' ? 'on' : ''}
-                      onClick={() =>
-                        setMarks({
-                          ...marks,
-                          [c.place_id]: mark === 'remove' ? undefined : 'remove',
-                        })
-                      }
-                    >
-                      ✕ Remove
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          {draft.status !== 'built' && (
-            <button disabled={!!busy} onClick={() => void confirmAndBuild()}>
-              Confirm places ({pinned.length} pinned, {removed.length} removed) and build the
-              schedule
-            </button>
-          )}
-          {draft.status === 'built' && (
-            <p className="muted">
-              Confirmed: pinned {draft.pinned.join(', ') || 'none'}; removed{' '}
-              {draft.removed.join(', ') || 'none'}.
-            </p>
-          )}
-        </details>
-      )}
-      {!draft.proposal && (
-        <p>
+      {draft.proposal ? (
+        <Card>
+          <CardHeader
+            title="1 · Candidates"
+            description={
+              draft.status === 'built'
+                ? `Confirmed: ${draft.pinned.length} pinned, ${draft.removed.length} removed.`
+                : 'Pin the places you want, remove the ones you do not, then confirm.'
+            }
+          />
+          <CardContent className="grid gap-4">
+            <ul className="grid gap-3 md:grid-cols-2">
+              {draft.proposal.candidates.map((c) => {
+                const mark = marks[c.place_id];
+                const locked = draft.status === 'built';
+                const look = categoryLook(c.place?.category ?? '');
+                return (
+                  <li
+                    key={c.place_id}
+                    className={cn(
+                      'grid gap-2 rounded-lg border p-4 transition-colors',
+                      mark === 'pin' && 'border-primary bg-primary-soft/60',
+                      mark === 'remove' && 'opacity-50',
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted">
+                        <look.icon className="size-4 text-muted-foreground" aria-hidden />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className={cn('font-medium', mark === 'remove' && 'line-through')}>
+                          {c.place ? (
+                            <Link to={`/places/${c.place_id}`} className="hover:text-primary">
+                              {c.place.name}
+                            </Link>
+                          ) : (
+                            c.place_id
+                          )}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.place?.category_vi ?? c.place?.category} · {c.place?.district}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-sm">{c.reason}</p>
+                    <div className="flex flex-wrap gap-1">
+                      {c.scores.map((s) => (
+                        <Badge key={s.member} tone={s.score >= 7 ? 'success' : 'neutral'}>
+                          {s.member} {s.score}/10
+                        </Badge>
+                      ))}
+                    </div>
+                    {!locked && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant={mark === 'pin' ? 'primary' : 'outline'}
+                          aria-pressed={mark === 'pin'}
+                          onClick={() =>
+                            setMarks({ ...marks, [c.place_id]: mark === 'pin' ? undefined : 'pin' })
+                          }
+                        >
+                          <Pin className="size-3.5" aria-hidden /> Pin
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={mark === 'remove' ? 'destructive' : 'outline'}
+                          aria-pressed={mark === 'remove'}
+                          onClick={() =>
+                            setMarks({
+                              ...marks,
+                              [c.place_id]: mark === 'remove' ? undefined : 'remove',
+                            })
+                          }
+                        >
+                          <X className="size-3.5" aria-hidden /> Remove
+                        </Button>
+                      </div>
+                    )}
+                    {locked && mark && (
+                      <Badge tone={mark === 'pin' ? 'primary' : 'destructive'} className="w-fit">
+                        {mark === 'pin' ? 'Pinned' : 'Removed'}
+                      </Badge>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {draft.status !== 'built' && (
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <span className="text-sm text-muted-foreground">
+                  {pinned.length} pinned · {removed.length} removed
+                </span>
+                <Button onClick={() => void confirmAndBuild()} loading={!!busy}>
+                  Confirm and build the schedule
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Alert tone="warning" title="No places proposed">
           The agent stopped before it could propose places. Start a new plan from the group page.
-        </p>
+        </Alert>
       )}
+
       {draft.status === 'confirmed' && !draft.schedule && (
-        <button disabled={!!busy} onClick={() => void rebuild()}>
+        <Button className="w-fit" onClick={() => void rebuild()} loading={!!busy}>
           Try building the schedule again
-        </button>
+        </Button>
       )}
 
       {draft.status === 'built' && (
-        <>
-          <h2>2 · Review the schedule, change it if you like, then Save</h2>
-          <table className="schedule edit">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Place</th>
-                <th>Items (one member's)</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {stops.map((s, i) => {
-                const p = draft.places[s.place_id];
-                return (
-                  <tr key={i}>
-                    <td>
-                      <input
-                        type="date"
-                        value={s.date}
-                        onChange={(e) => setStop(i, { date: e.target.value })}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="time"
-                        value={s.start}
-                        onChange={(e) => setStop(i, { start: e.target.value })}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="time"
-                        value={s.end}
-                        onChange={(e) => setStop(i, { end: e.target.value })}
-                      />
-                    </td>
-                    <td>
-                      {p?.name ?? s.place_id}
-                      <div className="muted">{p?.indoor_outdoor}</div>
-                    </td>
-                    <td>
-                      {(p?.menu ?? []).map((m) => (
-                        <label key={m.item_id} className="item">
-                          <input
-                            type="checkbox"
-                            checked={s.item_ids.includes(m.item_id)}
-                            onChange={() => toggleItem(i, m.item_id)}
-                          />
-                          {m.name} <span className="muted">{vnd(m.price_vnd)}</span>
-                        </label>
-                      ))}
-                    </td>
-                    <td>
-                      <button
-                        className="linkish"
-                        onClick={() => {
-                          setStops(stops.filter((_, j) => j !== i));
-                          setDirty(true);
-                        }}
-                      >
-                        remove stop
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {dirty && (
-            <button disabled={!!busy} onClick={() => void saveEdits()}>
-              Check my changes
-            </button>
-          )}
-
-          {draft.validation &&
-            !dirty &&
-            (draft.validation.ok ? (
-              <p className="ok">
-                ✓ All five checks pass (places and items exist, opening hours, travel time,
-                spending, rain).
-              </p>
-            ) : (
-              <div className="error">
-                <strong>This schedule breaks the rules:</strong>
-                <Violations items={draft.validation.violations} />
-              </div>
-            ))}
-
-          {draft.cost && !dirty && (
-            <>
-              <h3>Spending per person (from compute_cost)</h3>
-              <table>
+        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+          <Card className="min-w-0">
+            <CardHeader
+              title="2 · Review the schedule"
+              description="Change times, items or remove a stop; then check your changes."
+            />
+            <CardContent className="grid gap-4">
+              <Table>
                 <thead>
                   <tr>
-                    <th>Member</th>
-                    <th>Spends</th>
-                    <th>Limit (lowest cap)</th>
+                    <Th>When</Th>
+                    <Th>Place</Th>
+                    <Th>Items (per member)</Th>
+                    <Th>
+                      <span className="sr-only">Actions</span>
+                    </Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {draft.cost.members.map((m) => (
-                    <tr
-                      key={m.userId}
-                      className={m.limitVnd !== null && m.spentVnd > m.limitVnd ? 'over' : ''}
-                    >
-                      <td>{m.name}</td>
-                      <td className="num">{vnd(m.spentVnd)}</td>
-                      <td className="num">{vnd(m.limitVnd)}</td>
-                    </tr>
-                  ))}
+                  {stops.map((s, i) => {
+                    const p = draft.places[s.place_id];
+                    return (
+                      <tr key={i}>
+                        <Td className="min-w-40">
+                          <div className="grid gap-1.5">
+                            <Input
+                              type="date"
+                              value={s.date}
+                              onChange={(e) => setStop(i, { date: e.target.value })}
+                              aria-label={`Stop ${i + 1} date`}
+                              className="h-8"
+                            />
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="time"
+                                value={s.start}
+                                onChange={(e) => setStop(i, { start: e.target.value })}
+                                aria-label={`Stop ${i + 1} start`}
+                                className="h-8 px-2"
+                              />
+                              <span className="text-muted-foreground">–</span>
+                              <Input
+                                type="time"
+                                value={s.end}
+                                onChange={(e) => setStop(i, { end: e.target.value })}
+                                aria-label={`Stop ${i + 1} end`}
+                                className="h-8 px-2"
+                              />
+                            </div>
+                          </div>
+                        </Td>
+                        <Td className="min-w-40">
+                          <p className="font-medium">{p?.name ?? s.place_id}</p>
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                            {p?.indoor_outdoor === 'outdoor' ? (
+                              <Sun className="size-3" aria-hidden />
+                            ) : (
+                              <Umbrella className="size-3" aria-hidden />
+                            )}
+                            {p?.indoor_outdoor}
+                            {p && (
+                              <>
+                                <Clock className="ml-1 size-3" aria-hidden />~
+                                {p.typical_duration_min} min
+                              </>
+                            )}
+                          </p>
+                        </Td>
+                        <Td className="min-w-48">
+                          <div className="grid gap-1">
+                            {(p?.menu ?? []).map((m) => (
+                              <label
+                                key={m.item_id}
+                                className="flex cursor-pointer items-center gap-2 text-sm"
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="size-4 accent-[var(--primary)]"
+                                  checked={s.item_ids.includes(m.item_id)}
+                                  onChange={() => toggleItem(i, m.item_id)}
+                                />
+                                <span className="flex-1">{m.name}</span>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  {vnd(m.price_vnd)}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        </Td>
+                        <Td>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove stop ${i + 1}`}
+                            onClick={() => {
+                              setStops(stops.filter((_, j) => j !== i));
+                              setDirty(true);
+                            }}
+                          >
+                            <Trash2 className="size-4 text-muted-foreground" />
+                          </Button>
+                        </Td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
-              </table>
-              <p>
-                Group: {vnd(draft.cost.groupVnd)} of {vnd(draft.cost.groupTotalVnd)}
-              </p>
-            </>
-          )}
+              </Table>
+              {dirty && (
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  <span className="text-sm text-warning">You have unchecked changes.</span>
+                  <Button variant="outline" onClick={() => void saveEdits()} loading={!!busy}>
+                    Check my changes
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-          {saveViolations && (
-            <div className="error">
-              <strong>Save refused by the validator:</strong>
-              <Violations items={saveViolations} />
-            </div>
-          )}
-          <button
-            className="primary"
-            disabled={!!busy || stops.length === 0}
-            onClick={() => void save()}
-          >
-            Save and share with the group
-          </button>
-        </>
+          <aside className="grid content-start gap-4">
+            {draft.validation &&
+              !dirty &&
+              (draft.validation.ok ? (
+                <Alert tone="success" title="All five checks pass">
+                  Places and items exist, opening hours, travel time, spending and rain.
+                </Alert>
+              ) : (
+                <Alert tone="destructive" title="This schedule breaks the rules">
+                  <Violations items={draft.validation.violations} />
+                </Alert>
+              ))}
+
+            {draft.cost && !dirty && (
+              <Card>
+                <CardHeader
+                  title="Spending per person"
+                  description="Calculated by code (compute_cost), never by the model."
+                />
+                <CardContent className="grid gap-4">
+                  {draft.cost.members.map((m) => {
+                    const over = m.limitVnd !== null && m.spentVnd > m.limitVnd;
+                    const pct =
+                      m.limitVnd && m.limitVnd > 0
+                        ? Math.min(100, Math.round((m.spentVnd / m.limitVnd) * 100))
+                        : 0;
+                    return (
+                      <div key={m.userId} className="grid gap-1.5">
+                        <div className="flex justify-between gap-2 text-sm">
+                          <span className="truncate">{m.name}</span>
+                          <span
+                            className={cn('tabular-nums', over && 'font-semibold text-destructive')}
+                          >
+                            {vnd(m.spentVnd)}
+                            <span className="text-muted-foreground"> / {vnd(m.limitVnd)}</span>
+                          </span>
+                        </div>
+                        {m.limitVnd !== null && (
+                          <div
+                            className="h-2 overflow-hidden rounded-full bg-muted"
+                            role="meter"
+                            aria-valuemin={0}
+                            aria-valuemax={m.limitVnd}
+                            aria-valuenow={m.spentVnd}
+                            aria-label={`${m.name}'s spending against the limit`}
+                          >
+                            <div
+                              className={cn(
+                                'h-full rounded-full',
+                                over ? 'bg-destructive' : 'bg-primary',
+                              )}
+                              style={{ width: `${over ? 100 : pct}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="flex justify-between border-t pt-3 text-sm">
+                    <span className="text-muted-foreground">Group</span>
+                    <span className="font-medium tabular-nums">
+                      {vnd(draft.cost.groupVnd)}
+                      <span className="text-muted-foreground">
+                        {' '}
+                        / {vnd(draft.cost.groupTotalVnd)}
+                      </span>
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {saveViolations && (
+              <Alert tone="destructive" title="Save refused by the validator" live>
+                <Violations items={saveViolations} />
+              </Alert>
+            )}
+
+            <Card className="border-primary/40">
+              <CardContent className="grid gap-3">
+                <p className="text-sm text-muted-foreground">
+                  The validator runs again when you save. Once saved, every member sees this plan.
+                </p>
+                <Button
+                  size="lg"
+                  onClick={() => void save()}
+                  loading={busy === 'Saving…'}
+                  disabled={!!busy || stops.length === 0}
+                >
+                  {step === 3 ? (
+                    <CheckCircle2 className="size-4" aria-hidden />
+                  ) : (
+                    <Share2 className="size-4" aria-hidden />
+                  )}
+                  Save and share with the group
+                </Button>
+              </CardContent>
+            </Card>
+          </aside>
+        </div>
       )}
-    </section>
+    </div>
   );
 }
