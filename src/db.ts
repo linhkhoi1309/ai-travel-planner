@@ -131,6 +131,37 @@ const MIGRATIONS: string[] = [
      created_at TEXT NOT NULL
    );
    CREATE INDEX post_comments_post ON post_comments (post_id, id);`,
+  `-- PA#5 part 10: travel companions. A score is cached per pair (user_a <
+   -- user_b) and the two interest lists it was made from.
+   CREATE TABLE companion_profiles (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     opt_in INTEGER NOT NULL DEFAULT 0,
+     updated_at TEXT NOT NULL
+   );
+   CREATE TABLE user_blocks (
+     blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL,
+     PRIMARY KEY (blocker_id, blocked_id)
+   );
+   CREATE TABLE user_reports (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     reported_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     reason TEXT NOT NULL,
+     note TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL
+   );
+   CREATE TABLE companion_scores (
+     user_a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     user_b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     interests_key TEXT NOT NULL,
+     score INTEGER NOT NULL,
+     reason TEXT NOT NULL,
+     source TEXT NOT NULL CHECK (source IN ('model', 'fallback')),
+     created_at TEXT NOT NULL,
+     PRIMARY KEY (user_a, user_b)
+   );`,
 ];
 
 export type Db = DatabaseSync;

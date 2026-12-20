@@ -184,14 +184,12 @@ export function postsRouter({ db, sessions, data, now }: PostsDeps): Router {
     const { lastInsertRowid } = db
       .prepare('INSERT INTO post_comments (post_id, user_id, text, created_at) VALUES (?, ?, ?, ?)')
       .run(p.id, user.id, parsed.data.text, at);
-    res
-      .status(201)
-      .json({
-        id: Number(lastInsertRowid),
-        author: user.name,
-        text: parsed.data.text,
-        createdAt: at,
-      });
+    res.status(201).json({
+      id: Number(lastInsertRowid),
+      author: user.name,
+      text: parsed.data.text,
+      createdAt: at,
+    });
   });
 
   router.get('/v1/admin/posts', admin, (_req, res) => {
