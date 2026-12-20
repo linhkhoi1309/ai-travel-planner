@@ -125,18 +125,16 @@ export function reportsRouter({ db, sessions, data, now, onRunLog }: ReportsDeps
         kind,
       });
     }
-    res
-      .status(201)
-      .json({
-        id,
-        planId: plan.id,
-        stopIndex,
-        placeId: stop.place_id,
-        kind,
-        note,
-        runId,
-        createdAt: at,
-      });
+    res.status(201).json({
+      id,
+      planId: plan.id,
+      stopIndex,
+      placeId: stop.place_id,
+      kind,
+      note,
+      runId,
+      createdAt: at,
+    });
   });
 
   router.get('/v1/reports', auth, (_req, res) => {
