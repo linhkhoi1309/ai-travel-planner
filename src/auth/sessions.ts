@@ -9,10 +9,14 @@ export const SESSION_COOKIE = 'atp_session';
 const SESSION_DAYS = 30;
 const TOKEN = /^[0-9a-f]{64}$/;
 
+export const ROLES = ['member', 'business', 'admin', 'observer'] as const;
+export type Role = (typeof ROLES)[number];
+
 export interface SessionUser {
   id: number;
   email: string;
   name: string;
+  role: Role;
 }
 
 export interface Sessions {
@@ -38,12 +42,12 @@ export function sessionStore(db: Db, secret: string, now: () => Date): Sessions 
       if (!TOKEN.test(token)) return null;
       const row = db
         .prepare(
-          `SELECT u.id, u.email, u.name, s.expires_at FROM sessions s
+          `SELECT u.id, u.email, u.name, u.role, s.expires_at FROM sessions s
            JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
         )
         .get(digest(token)) as (SessionUser & { expires_at: string }) | undefined;
       if (!row || row.expires_at <= now().toISOString()) return null;
-      return { id: row.id, email: row.email, name: row.name };
+      return { id: row.id, email: row.email, name: row.name, role: row.role };
     },
     delete(token) {
       db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(digest(token));

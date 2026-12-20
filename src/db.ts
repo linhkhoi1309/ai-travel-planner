@@ -76,6 +76,34 @@ const MIGRATIONS: string[] = [
    ALTER TABLE plans ADD COLUMN saved_at TEXT;
    -- One plan per draft: pressing Save twice shares one schedule.
    CREATE UNIQUE INDEX plans_draft ON plans (draft_id);`,
+  `-- PA#5: roles, and your places (want to go, check-ins, reviews after a
+   -- check-in). Place ids point into data/, so they are not foreign keys.
+   ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'
+     CHECK (role IN ('member', 'business', 'admin', 'observer'));
+   CREATE TABLE want_to_go (
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     place_id TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     PRIMARY KEY (user_id, place_id)
+   );
+   CREATE TABLE checkins (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     place_id TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX checkins_user_place ON checkins (user_id, place_id);
+   CREATE TABLE reviews (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     place_id TEXT NOT NULL,
+     rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+     text TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL,
+     UNIQUE (user_id, place_id)
+   );
+   CREATE INDEX reviews_place ON reviews (place_id);`,
 ];
 
 export type Db = DatabaseSync;
