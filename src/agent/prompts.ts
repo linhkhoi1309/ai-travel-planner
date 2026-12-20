@@ -1,6 +1,7 @@
 // The prompts. They hold only places, interests, dates and money limits: the
 // members are member_1…member_n, and their profiles come through get_profile.
 // The limits are enforced by the loop, not by these words.
+import { holidayDates } from '../plan/holidays.js';
 import type { Proposal } from './schemas.js';
 import type { groupProfile } from './tools/context.js';
 
@@ -31,8 +32,10 @@ export function requestDates(request: PlanRequest): string[] {
 /** The days and window as the model sees them: `date` for one day, `dates` for several. */
 function when(request: PlanRequest) {
   const dates = requestDates(request);
+  const holidays = holidayDates(dates);
   return {
     ...(dates.length === 1 ? { date: dates[0] } : { dates }),
+    ...(holidays.length ? { public_holidays: holidays } : {}),
     window: { start: request.start, end: request.end },
     ...(request.startingPoint ? { starting_point: request.startingPoint } : {}),
   };
@@ -42,6 +45,7 @@ const COMMON = `You plan a day out in Ho Chi Minh City for a group whose members
 Use only the tools for facts: places, menus, travel times, weather, costs. Never invent a place, an item, a price or an opening hour.
 Never add up money yourself; compute_cost is the only source of money figures.
 You have at most 12 tool calls and 90 seconds for both phases together; each phase starts by telling you what is left. Send each tool exactly the arguments it describes, nothing else.
+When public_holidays lists a date, it is a Vietnamese public holiday: expect crowds, read each place's opening_hours_note for what it says about holidays (lễ, Tết), prefer places that stay open, and mention the holiday in your reasons.
 Answer with one JSON object and nothing else.`;
 
 export const SYSTEM_PROPOSE = `${COMMON}

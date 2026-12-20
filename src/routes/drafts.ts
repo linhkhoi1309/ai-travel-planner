@@ -22,7 +22,7 @@ import {
   type RunLogRecord,
 } from '../agent/loop.js';
 import { systemClock, type Clock, type ModelClient } from '../agent/model.js';
-import type { PlanRequest } from '../agent/prompts.js';
+import { requestDates, type PlanRequest } from '../agent/prompts.js';
 import { ScheduleSchema, type Proposal, type Schedule } from '../agent/schemas.js';
 import { toPlanContext, type ToolContext } from '../agent/tools/context.js';
 import { parsePositiveId } from '../auth/caller.js';
@@ -34,6 +34,7 @@ import { transaction, type Db } from '../db.js';
 import { buildToolContext } from '../drafts/context.js';
 import { redactNote } from '../drafts/redact.js';
 import type { GroupsRepo } from '../groups/repo.js';
+import { holidayDates, holidayNotices } from '../plan/holidays.js';
 import { sendProblem, zodFieldErrors } from '../problem.js';
 import { validatePlan, type ValidationResult } from '../validator/index.js';
 import type { WeatherProvider } from '../weather/source.js';
@@ -202,11 +203,14 @@ export function draftsRouter(deps: DraftsDeps): Router {
       ...(proposal?.candidates.map((c) => c.place_id) ?? []),
       ...(schedule?.stops.map((s) => s.place_id) ?? []),
     ]);
+    const request = JSON.parse(row.request) as PlanRequest;
     return {
       id: row.id,
       groupId: row.group_id,
       status: row.status,
-      request: JSON.parse(row.request) as PlanRequest,
+      request,
+      holidays: request.date ? holidayDates(requestDates(request)) : [],
+      holidayNotices: schedule ? holidayNotices(schedule, data) : [],
       proposal: proposal && {
         candidates: proposal.candidates.map((c) => ({ ...c, place: placeSummary(c.place_id) })),
         frame: proposal.frame,

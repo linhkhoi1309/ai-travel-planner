@@ -21,6 +21,7 @@ import { spendingCapRouter } from './routes/spendingCap.js';
 import { yourPlacesRouter } from './routes/yourPlaces.js';
 import { postsRouter } from './routes/posts.js';
 import { companionsRouter } from './routes/companions.js';
+import { reportsRouter } from './routes/reports.js';
 import { resolveVersion, type Version } from './version.js';
 
 export interface AppOptions {
@@ -103,6 +104,7 @@ export function createApp(options: AppOptions = {}) {
   app.use(yourPlacesRouter({ db, sessions, data, now }));
   app.use(postsRouter({ db, sessions, data, now }));
   app.use(companionsRouter({ db, sessions, model: options.agent?.model, now }));
+  app.use(reportsRouter({ db, sessions, data, now, onRunLog: options.agent?.onRunLog }));
   app.use(
     draftsRouter({
       db,
