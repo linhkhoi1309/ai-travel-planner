@@ -124,7 +124,7 @@ describe('GET /v1/drafts/:id on a holiday', () => {
       .post('/v1/groups')
       .set('Authorization', auth)
       .send({ name: 'G', totalVnd: 1_000_000 });
-    const draftId = 'h'.padEnd(32, '0');
+    const draftId = 'a'.padEnd(32, '0'); // draft ids are 32 hex digits
     const schedule = { stops: [stop2('f01', '2027-01-01'), stop2('f03', '2027-01-01')] };
     db.prepare(
       `INSERT INTO drafts (id, owner_id, group_id, status, request, schedule, budget, created_at, updated_at)
