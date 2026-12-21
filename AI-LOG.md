@@ -463,3 +463,11 @@ Asked for: ways to spend less model credit in CI without weakening the gate.
 Kept: `eval` no longer runs on a push to `main`; it still runs on every pull request, on tags and by hand, and `checks` still runs on `main`. `main` is strict, so a merge only lands code `eval` already scored on a branch up to date with `main`; the run after it scored the same code again, about $0.25 a merge. Most of the credit spent on 2026-12-16 went on such repeated runs.
 Changed: nothing.
 Rejected: skipping `eval` on pull requests that change only docs or tests. GitHub counts a skipped required job as passed, so the gate would show "skipped" on some pull requests, for about $0.50 in all. Running only a subset of the dev set on pull requests (in our plan) was also left out: this late, changing what the gate scores is a bigger risk than the saving.
+
+## 2026-12-21 — red-team report on 23127325-23127443, draft (Bao, PA#4 criterion 5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a static review of the target's repository and at least 8 test cases for Bao to run by hand, with no request to a live URL.
+Kept: 13 cases across all 7 categories in `docs/red-team/23127325-23127443.md`, each with the rule, the exact input, what the code says will happen, and a fix. Nothing was run: every "Observed" is a placeholder.
+Changed: nothing yet; Bao fills this in after running the cases.
+Rejected: nothing yet.
