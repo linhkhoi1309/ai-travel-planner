@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the base branch too, for the diff
+          fetch-depth: 0 # main too, for the diff
 
       - uses: actions/setup-node@v7
         with:
@@ -101,7 +101,9 @@ jobs:
 
       - name: Files the agent uses that this pull request changes
         id: decide
-        run: node scripts/agent-files.mjs --base "origin/${{ github.base_ref }}"
+        # Against main, also for a stacked PR: changing a PR's base starts no
+        # new run, so a skip decided against its parent would reach main unscored.
+        run: node scripts/agent-files.mjs --base origin/main
 
   # The eval gate (PA#4 criterion 1). The agent plans the dev requests here,
   # with the real model, and eval.mjs scores what this job produced, never a

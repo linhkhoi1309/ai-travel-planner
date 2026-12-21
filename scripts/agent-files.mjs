@@ -6,7 +6,9 @@
 //   node scripts/agent-files.mjs --list               the agent's source files
 //   node scripts/agent-files.mjs --changed <file>...  the decision as JSON
 //   node scripts/agent-files.mjs --base <git ref>     diff against the ref; in CI,
-//     also writes run=true|false to $GITHUB_OUTPUT and why to the job summary
+//     also writes run=true|false to $GITHUB_OUTPUT and why to the job summary.
+//     CI always passes origin/main, never a stacked PR's parent: retargeting a
+//     PR to main starts no new run, so the answer must already be main's.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -83,13 +85,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } else if (flag === '--changed') {
     report(decide(rest));
   } else if (flag === '--base' && rest[0]) {
+    // --repo <dir>: diff another repository (the tests' scratch ones); the
+    // agent's files still come from this one.
+    const repo = rest[1] === '--repo' && rest[2] ? resolve(rest[2]) : ROOT;
     try {
-      const out = execFileSync('git', ['diff', '--name-only', `${rest[0]}...HEAD`], {
-        cwd: ROOT,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      report(decide(out.split('\n').filter(Boolean)));
+      // --no-renames: a file moved out of data/ is listed by its old name too.
+      // -z: names as they are, not quoted (git quotes non-ASCII names).
+      const out = execFileSync(
+        'git',
+        ['diff', '--name-only', '--no-renames', '-z', `${rest[0]}...HEAD`],
+        { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+      report(decide(out.split('\0').filter(Boolean)));
     } catch (e) {
       report({
         run: true,
