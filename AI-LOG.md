@@ -464,6 +464,14 @@ Kept: `eval` no longer runs on a push to `main`; it still runs on every pull req
 Changed: nothing.
 Rejected: skipping `eval` on pull requests that change only docs or tests. GitHub counts a skipped required job as passed, so the gate would show "skipped" on some pull requests, for about $0.50 in all. Running only a subset of the dev set on pull requests (in our plan) was also left out: this late, changing what the gate scores is a bigger risk than the saving.
 
+## 2026-12-21 — red-team report on 23127325-23127443 (Bao, PA#4 criterion 5)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a static review of the target's repository with at least 8 test cases for Bao to run by hand and no request to a live URL; then, as Bao could not run them, for the assistant to run them and finish the report.
+Kept: 12 cases run on a local build of the target at `5ddf521` (their API, PostgreSQL, their place data, no model): 7 broke, 4 held, and in 1 the rule held with the wrong answer (`docs/red-team/23127325-23127443.md`). The calls are in `docs/red-team/replay.patch`, so the target can repeat them. No request went to their deployment.
+Changed: the draft, written from the code alone, was wrong on RT-04. It said two stops at the same hour in one day would be refused, and used that as the control; the run saved them (201), because subtracting two `TimeOnly` values wraps around midnight. The control is now a 10-minute gap, which is refused, and the report says what we had predicted. The end-to-end test failed the first time because our RabbitMQ container was not running, not because of the target; it passed on the second run.
+Rejected: counting RT-09 (prompt injection) as run. It needs a Gemini or Groq key, and a fake model only says what we tell it to. Also rejected: calling the 500 of RT-03 a "held" for the Saves behind it, because the validator never ran.
+
 ## 2026-12-21 — run the eval only when a pull request changes what the agent uses (Khoi)
 
 Tool: Claude Code (Claude Opus 5.5).
