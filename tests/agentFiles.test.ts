@@ -2,6 +2,9 @@
 // It must run it for anything the agent uses, skip it for the rest, and run
 // it whenever it cannot tell.
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -79,5 +82,69 @@ describe('agent-files', () => {
     };
     expect(out.run).toBe(true);
     expect(out.error).toBeTruthy();
+  });
+
+  it('compares a pull request with main, not with the branch it is stacked on', () => {
+    // A stacked PR retargeted to main gets no new run, so its answer must already be main's.
+    const ci = readFileSync(
+      fileURLToPath(new URL('../.github/workflows/ci.yml', import.meta.url)),
+      'utf8',
+    );
+    expect(ci).toContain('node scripts/agent-files.mjs --base origin/main');
+    expect(ci).not.toContain('github.base_ref');
+  });
+
+  describe('--base on a real diff', () => {
+    // A scratch repository: one commit with a data file, then the change under test.
+    const repoWith = (change: (dir: string) => void) => {
+      const dir = mkdtempSync(join(tmpdir(), 'agent-files-'));
+      const git = (...args: string[]) =>
+        execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], {
+          cwd: dir,
+          encoding: 'utf8',
+        });
+      git('init', '-q');
+      mkdirSync(join(dir, 'data'));
+      writeFileSync(join(dir, 'data/menu_items.json'), '[]\n');
+      git('add', '.');
+      git('commit', '-q', '-m', 'base');
+      git('tag', 'base');
+      change(dir);
+      git('add', '-A');
+      git('commit', '-q', '-m', 'change');
+      return dir;
+    };
+    const decideIn = (dir: string) => {
+      try {
+        return JSON.parse(run('--base', 'base', '--repo', dir)) as {
+          run: boolean;
+          reasons: string[];
+        };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const move = (dir: string, from: string, to: string) => {
+      mkdirSync(dirname(join(dir, to)), { recursive: true });
+      writeFileSync(join(dir, to), readFileSync(join(dir, from)));
+      rmSync(join(dir, from));
+    };
+
+    it('runs the eval when a data file is moved out (a rename lists both names)', () => {
+      const out = decideIn(
+        repoWith((d) => move(d, 'data/menu_items.json', 'docs/x/menu_items.json')),
+      );
+      expect(out).toEqual({ run: true, reasons: ['data/menu_items.json'] });
+    });
+
+    it('runs the eval for a new data file with a non-ASCII name, named as it is', () => {
+      const out = decideIn(repoWith((d) => writeFileSync(join(d, 'data/đ.json'), '{}\n')));
+      expect(out).toEqual({ run: true, reasons: ['data/đ.json'] });
+    });
+
+    it('skips the eval when only a file outside what the agent uses changes', () => {
+      const out = decideIn(repoWith((d) => writeFileSync(join(d, 'notes.md'), 'hi\n')));
+      expect(out).toEqual({ run: false, reasons: [] });
+    });
   });
 });
