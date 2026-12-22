@@ -159,6 +159,16 @@ node travel-eval/eval.mjs --data <data folder> --requests <requests.jsonl> \
 
 Checked on 2026-12-16 from a fresh clone of `main` at `f6435b1`, in a path with spaces, with no `.env` and only `marking.env`: three requests in January 2027 on a `weather.json` we made up (h1 with 65–90% rain from 10:00 to 13:59 and outdoor interests, h2 over two days with the second outside the window, h3 on a date missing from the file), 3 of 3 valid, `eval.mjs` PASS, 15 of 15 tool calls well formed, p90 42.5 s, 1 min 39 s in all, $0.026.
 
+## Observability (PA#5)
+
+Built in, in the app's own SQLite, with no third-party service (`src/obs/`):
+
+- **Logs.** One JSON line per event to stdout (Railway's logs) and the `logs` table: `{level, time, service: "atp-web", requestId, runId, userId, event, ...fields}`. Every response carries its request id in `X-Request-Id`; each API request leaves one `http.request` line with the route pattern, status and time. Fields named like a name, email, password, token or key are dropped, and emails and model keys inside values are masked; `tests/obs.test.ts` runs a whole plan and finds none of the test users' names or emails in any line or span.
+- **Traces.** The `spans` table: a `run` span per agent phase (propose, build), with a span per model call (tokens, cost), tool call (`structureOk`) and repair under it, taken from the loop's own run log, so nothing is counted twice; Save adds a `save` span with its `validator` span. A plan's run id is `run_<draftId>`.
+- **Metrics.** Computed from the spans on each request: plans, p50/p90 plan time (propose + build, agent time only), share of well-formed tool calls, repairs, runs stopped by a limit, model errors, saves blocked by the validator, and this month's model spend against `MODEL_SPEND_CAP_USD`.
+- **SLO and alert.** 90% of plans built within 60 s over a rolling hour, failures counting as misses. The server checks every minute; the alert fires when the SLO fails with at least 3 plans in the hour, or on 2+ model errors in 10 minutes, and resolves when that stops. Each change writes one `alerts` row and posts once to `DISCORD_WEBHOOK_URL`.
+- **Pages.** `/ops` (dashboard), `/ops/runs` (search by run or request id), `/ops/runs/<runId>` (waterfall and log lines), `/ops/alerts`, `/ops/logs`, for the admin and observer accounts only; the API is `GET /v1/ops/*`, read-only.
+
 ## Model and spending cap
 
 |                           |                                                                                                                                                                                                                                                                                                                         |
