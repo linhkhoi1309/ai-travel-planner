@@ -168,6 +168,26 @@ describe('the AI match score', () => {
     }
   });
 
+  it('does not keep a fallback score: the next list asks the model again, then caches', async () => {
+    let down = true;
+    const { app, requests } = setup(() =>
+      down ? new Error('529 overloaded') : '{"score": 82, "reason": "Both love food."}',
+    );
+    const an = await traveller(app, 'An', ['food', 'history']);
+    await traveller(app, 'Binh', ['food', 'art']);
+    expect((await list(app, an.auth)).body.matches[0]).toMatchObject({
+      score: 33,
+      source: 'fallback',
+    });
+    down = false;
+    expect((await list(app, an.auth)).body.matches[0]).toMatchObject({
+      score: 82,
+      source: 'model',
+    });
+    await list(app, an.auth);
+    expect(requests).toHaveLength(2);
+  });
+
   it('sorts matches by score, highest first', async () => {
     const { app } = setup((req) => {
       const text = JSON.stringify(req.messages);
