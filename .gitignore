@@ -13,6 +13,8 @@ out/
 !.env.example
 # the key for the lecturer's held-out run: attached beside the zip, never in git
 marking.env
+# the marking accounts for PA#5: in the zip only, never in git (PA#5 rubric, What you hand in 4)
+ACCESS.md
 
 # logs and OS files
 *.log

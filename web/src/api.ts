@@ -62,7 +62,19 @@ export interface Place {
   opening_hours: Partial<Record<Weekday, [string, string][]>>;
   opening_hours_note?: string | null;
   interests?: string[];
+  images?: PlaceImage[];
+  sources?: { url: string; covers: string[] }[];
+  checked_at?: string;
   menu?: MenuItem[];
+}
+
+/** A photo's credit, as the shared data gives it (the image itself is on Wikimedia Commons). */
+export interface PlaceImage {
+  file: string;
+  author: string;
+  license: string;
+  license_url?: string;
+  page: string;
 }
 
 export interface MenuItem {
@@ -77,6 +89,12 @@ export interface User {
   id: number;
   email: string;
   name: string;
+}
+
+/** GET /version: the commit the deployment runs. */
+export interface Version {
+  commit: string;
+  startedAt: string;
 }
 
 export interface GroupView {

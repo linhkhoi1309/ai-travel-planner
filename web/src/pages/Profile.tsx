@@ -1,54 +1,105 @@
 import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, ShieldCheck } from 'lucide-react';
+import { toast } from 'sonner';
 import { api, ApiError } from '../api';
-import { ErrorBox, INTERESTS } from './common';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader } from '../components/ui/card';
+import { PageHeader } from '../components/ui/page-header';
+import { Skeleton } from '../components/ui/skeleton';
+import { cn } from '../lib/cn';
+import { ErrorBox, humanize, INTERESTS } from './common';
+
+interface Profile {
+  interests: string[];
+  visitedPlaceIds: string[];
+}
 
 export function ProfilePage() {
+  const queryClient = useQueryClient();
+  const profile = useQuery({
+    queryKey: ['profile'],
+    queryFn: () => api<Profile>('GET', '/v1/me/profile'),
+  });
   const [interests, setInterests] = useState<string[]>([]);
-  const [visited, setVisited] = useState<string[]>([]);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
   useEffect(() => {
-    api<{ interests: string[]; visitedPlaceIds: string[] }>('GET', '/v1/me/profile')
-      .then((p) => {
-        setInterests(p.interests);
-        setVisited(p.visitedPlaceIds);
-      })
-      .catch((e: ApiError) => setError(e));
-  }, []);
+    if (profile.data) setInterests(profile.data.interests);
+  }, [profile.data]);
+
+  const save = useMutation({
+    mutationFn: () =>
+      api<Profile>('PUT', '/v1/me/profile', {
+        interests,
+        visitedPlaceIds: profile.data?.visitedPlaceIds ?? [],
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['profile'] });
+      toast.success('Interests saved');
+    },
+  });
+
+  const dirty =
+    profile.data !== undefined &&
+    [...interests].sort().join() !== [...profile.data.interests].sort().join();
   const toggle = (i: string) =>
     setInterests((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i]));
-  const save = async () => {
-    setError(null);
-    try {
-      await api('PUT', '/v1/me/profile', { interests, visitedPlaceIds: visited });
-      setSaved(true);
-    } catch (e) {
-      setError(e as ApiError);
-    }
-  };
+
   return (
-    <section className="card">
-      <h1>My interests</h1>
-      <p className="muted">
-        The planner sees these as member_n with your interests, never your name or email.
-      </p>
-      <div className="chips">
-        {INTERESTS.map((i) => (
-          <label key={i} className={interests.includes(i) ? 'chip on' : 'chip'}>
-            <input
-              type="checkbox"
-              checked={interests.includes(i)}
-              onChange={() => {
-                toggle(i);
-                setSaved(false);
-              }}
-            />
-            {i}
-          </label>
-        ))}
-      </div>
-      <button onClick={() => void save()}>Save</button> {saved && <span>Saved.</span>}
-      <ErrorBox error={error} />
-    </section>
+    <>
+      <PageHeader
+        title="Profile"
+        description="Your interests shape which places the planner suggests for your group."
+      />
+      <Card className="max-w-3xl">
+        <CardHeader
+          title="My interests"
+          description="Pick as many as you like. You can change them any time."
+        />
+        <CardContent className="grid gap-4">
+          {profile.isPending ? (
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: 12 }, (_, i) => (
+                <Skeleton key={i} className="h-9 w-24 rounded-full" />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Interests">
+              {INTERESTS.map((i) => {
+                const on = interests.includes(i);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(i)}
+                    className={cn(
+                      'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors',
+                      on
+                        ? 'border-primary bg-primary-soft font-medium text-primary'
+                        : 'border-input bg-card hover:bg-muted',
+                    )}
+                  >
+                    {on && <Check className="size-3.5" aria-hidden />}
+                    {humanize(i)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+            The planner sees you as &ldquo;member_n&rdquo; with these interests, never your name or
+            email.
+          </p>
+          <ErrorBox error={(profile.error ?? save.error) as ApiError | null} />
+        </CardContent>
+        <CardFooter className="justify-end">
+          {dirty && <span className="text-sm text-muted-foreground">Unsaved changes</span>}
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty}>
+            Save interests
+          </Button>
+        </CardFooter>
+      </Card>
+    </>
   );
 }

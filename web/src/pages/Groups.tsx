@@ -1,302 +1,532 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Copy,
+  FileClock,
+  Link2,
+  Lock,
+  Plus,
+  Sparkles,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { api, ApiError, vietnamNow, vnd, type GroupView, type SavedPlan } from '../api';
-import { Link } from '../App';
+import { Link } from '../components/Link';
+import { MoneyInput } from '../components/MoneyInput';
+import { Alert } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
+import { Button, buttonClass } from '../components/ui/button';
+import { Card, CardContent, CardFooter, CardHeader } from '../components/ui/card';
+import { Dialog } from '../components/ui/dialog';
+import { EmptyState } from '../components/ui/empty-state';
+import { Field, Input } from '../components/ui/input';
+import { PageHeader } from '../components/ui/page-header';
+import { PageSkeleton, Skeleton } from '../components/ui/skeleton';
+import { Table, Td, Th } from '../components/ui/table';
+import { toastError } from '../lib/query';
 import { navigate } from '../router';
 import { ErrorBox } from './common';
 import { ScheduleTable } from './Draft';
 
+interface GroupSummary {
+  id: number;
+  name: string;
+  totalVnd: number;
+}
+
+interface DraftSummary {
+  id: string;
+  status: string;
+  request: { date: string };
+  planId: number | null;
+  limitReached: string | null;
+}
+
 export function GroupsPage() {
-  const [groups, setGroups] = useState<{ id: number; name: string; totalVnd: number }[]>([]);
+  const groups = useQuery({
+    queryKey: ['groups'],
+    queryFn: () => api<{ groups: GroupSummary[] }>('GET', '/v1/groups'),
+  });
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
-  const [total, setTotal] = useState('2000000');
-  const [error, setError] = useState<ApiError | null>(null);
-  useEffect(() => {
-    api<{ groups: typeof groups }>('GET', '/v1/groups')
-      .then((r) => setGroups(r.groups))
-      .catch((e: ApiError) => setError(e));
-  }, []);
-  const create = async (e: FormEvent) => {
+  const [total, setTotal] = useState<number | null>(2_000_000);
+  const create = useMutation({
+    mutationFn: () => api<GroupView>('POST', '/v1/groups', { name, totalVnd: total }),
+    onSuccess: (g) => navigate(`/groups/${g.id}`),
+  });
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
+    create.mutate();
+  };
+
+  const newButton = (
+    <Button onClick={() => setOpen(true)}>
+      <Plus className="size-4" aria-hidden /> New group
+    </Button>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title="My groups"
+        description="A group shares one total budget; each member can set a personal spending cap."
+        actions={newButton}
+      />
+      <ErrorBox error={groups.error as ApiError | null} />
+      {groups.isPending ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-32 rounded-xl" />
+          ))}
+        </div>
+      ) : groups.data?.groups.length === 0 ? (
+        <EmptyState icon={Users} title="No group yet" action={newButton}>
+          Create a group for your trip, or open an invite link a friend sent you.
+        </EmptyState>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {groups.data?.groups.map((g) => (
+            <Link
+              key={g.id}
+              to={`/groups/${g.id}`}
+              className="group flex items-center gap-4 rounded-xl border bg-card p-5 shadow-xs transition hover:shadow-md"
+            >
+              <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+                <Users className="size-5" aria-hidden />
+              </span>
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="truncate font-semibold group-hover:text-primary">{g.name}</span>
+                <span className="text-sm text-muted-foreground">Total {vnd(g.totalVnd)}</span>
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title="New group"
+        description="You can invite the others by link once it exists."
+      >
+        <form className="grid gap-4" onSubmit={submit} id="new-group">
+          <Field label="Name">
+            {(p) => (
+              <Input
+                {...p}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Weekend in Saigon"
+                required
+              />
+            )}
+          </Field>
+          <Field label="Group total" hint="What the whole group can spend, not counting stays.">
+            {(p) => <MoneyInput {...p} value={total} onChange={setTotal} required />}
+          </Field>
+          <ErrorBox error={create.error as ApiError | null} />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={create.isPending}>
+              Create group
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+function Stat({ icon: Icon, label, value }: { icon: typeof Wallet; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
+      <span className="grid size-10 place-items-center rounded-lg bg-muted">
+        <Icon className="size-5 text-muted-foreground" aria-hidden />
+      </span>
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-lg font-semibold tabular-nums">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function InviteCard({ groupId }: { groupId: number }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const make = useMutation({
+    mutationFn: () => api<{ url: string }>('POST', `/v1/groups/${groupId}/invites`),
+    onSuccess: (r) => setLink(`${window.location.origin}${r.url}`),
+    onError: (e) => toastError(e),
+  });
+  const copy = async () => {
+    if (!link) return;
     try {
-      const g = await api<GroupView>('POST', '/v1/groups', { name, totalVnd: Number(total) });
-      navigate(`/groups/${g.id}`);
-    } catch (err) {
-      setError(err as ApiError);
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.message('Select the link and copy it.');
     }
   };
   return (
-    <section>
-      <h1>My groups</h1>
-      <ul>
-        {groups.map((g) => (
-          <li key={g.id}>
-            <Link to={`/groups/${g.id}`}>{g.name}</Link> · total {vnd(g.totalVnd)}
-          </li>
-        ))}
-        {groups.length === 0 && (
-          <li className="muted">No group yet. Create one, or open an invite link.</li>
+    <Card>
+      <CardHeader
+        title="Invite friends"
+        description="Anyone with the link can join for 7 days, after signing in."
+      />
+      <CardContent className="grid gap-3">
+        {link ? (
+          <div className="flex gap-2">
+            <Input
+              readOnly
+              value={link}
+              onFocus={(e) => e.target.select()}
+              aria-label="Invite link"
+            />
+            <Button variant="outline" onClick={() => void copy()} aria-label="Copy the link">
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            </Button>
+          </div>
+        ) : (
+          <Button variant="outline" onClick={() => make.mutate()} loading={make.isPending}>
+            <Link2 className="size-4" aria-hidden /> Create an invite link
+          </Button>
         )}
-      </ul>
-      <form className="card narrow" onSubmit={(e) => void create(e)}>
-        <h2>New group</h2>
-        <label>
-          Name <input value={name} onChange={(e) => setName(e.target.value)} required />
-        </label>
-        <label>
-          Group total (VND){' '}
-          <input
-            type="number"
-            min={1000}
-            step={1000}
-            value={total}
-            onChange={(e) => setTotal(e.target.value)}
-            required
-          />
-        </label>
-        <button type="submit">Create</button>
-      </form>
-      <ErrorBox error={error} />
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
 export function GroupPage({ id }: { id: number }) {
-  const [group, setGroup] = useState<GroupView | null>(null);
-  const [plans, setPlans] = useState<SavedPlan[]>([]);
-  const [drafts, setDrafts] = useState<
-    {
-      id: string;
-      status: string;
-      request: { date: string };
-      planId: number | null;
-      limitReached: string | null;
-    }[]
-  >([]);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [invite, setInvite] = useState<string | null>(null);
-  const [cap, setCap] = useState('');
-  const [capMsg, setCapMsg] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const group = useQuery({
+    queryKey: ['group', id],
+    queryFn: () => api<GroupView>('GET', `/v1/groups/${id}`),
+  });
+  const plans = useQuery({
+    queryKey: ['group', id, 'plans'],
+    queryFn: () => api<{ plans: SavedPlan[] }>('GET', `/v1/groups/${id}/plans`),
+  });
+  const drafts = useQuery({
+    queryKey: ['group', id, 'drafts'],
+    queryFn: () => api<{ drafts: DraftSummary[] }>('GET', `/v1/groups/${id}/drafts`),
+  });
+
+  const me = group.data?.members.find((m) => m.isMe);
+  const [cap, setCap] = useState<number | null | undefined>(undefined);
+  const capValue = cap === undefined ? (me?.capVnd ?? null) : cap;
+  const saveCap = useMutation({
+    mutationFn: () =>
+      api<{ affectedPlans: { planId: number }[] }>(
+        'PUT',
+        `/v1/groups/${id}/members/${me!.userId}/spending-cap`,
+        { capVnd: capValue },
+      ),
+    onSuccess: (r) => {
+      setCap(undefined);
+      void queryClient.invalidateQueries({ queryKey: ['group', id] });
+      if (r.affectedPlans.length) {
+        toast.warning('Cap saved', {
+          description: `Plans that no longer fit: ${r.affectedPlans.map((p) => `#${p.planId}`).join(', ')}`,
+        });
+      } else toast.success('Cap saved');
+    },
+  });
+
   const today = vietnamNow();
   const [date, setDate] = useState(today.date);
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('20:00');
   const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(() => {
-    api<GroupView>('GET', `/v1/groups/${id}`)
-      .then((g) => {
-        setGroup(g);
-        const me = g.members.find((m) => m.isMe);
-        if (me?.capVnd != null) setCap(String(me.capVnd));
-      })
-      .catch((e: ApiError) => setError(e));
-    api<{ plans: SavedPlan[] }>('GET', `/v1/groups/${id}/plans`)
-      .then((r) => setPlans(r.plans))
-      .catch(() => undefined);
-    api<{ drafts: typeof drafts }>('GET', `/v1/groups/${id}/drafts`)
-      .then((r) => setDrafts(r.drafts))
-      .catch(() => undefined);
-  }, [id]);
-  useEffect(load, [load]);
-
-  if (error && !group) return <ErrorBox error={error} />;
-  if (!group) return <p>Loading…</p>;
-  const me = group.members.find((m) => m.isMe)!;
-
-  const makeInvite = async () => {
-    const r = await api<{ url: string }>('POST', `/v1/groups/${id}/invites`);
-    setInvite(`${window.location.origin}${r.url}`);
-  };
-  const saveCap = async (e: FormEvent) => {
-    e.preventDefault();
-    setCapMsg(null);
-    setError(null);
-    try {
-      const r = await api<{ affectedPlans: { planId: number }[] }>(
-        'PUT',
-        `/v1/groups/${id}/members/${me.userId}/spending-cap`,
-        { capVnd: Number(cap) },
-      );
-      setCapMsg(
-        r.affectedPlans.length
-          ? `Saved. Plans that no longer fit: ${r.affectedPlans.map((p) => `#${p.planId}`).join(', ')}`
-          : 'Saved.',
-      );
-      load();
-    } catch (err) {
-      setError(err as ApiError);
-    }
-  };
-  const startPlan = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const d = await api<{ id: string }>('POST', `/v1/groups/${id}/agent/propose`, {
+  const propose = useMutation({
+    mutationFn: () =>
+      api<{ id: string }>('POST', `/v1/groups/${id}/agent/propose`, {
         date,
         start,
         end,
         ...(note.trim() ? { note } : {}),
-      });
-      navigate(`/drafts/${d.id}`);
-    } catch (err) {
-      setError(err as ApiError);
-    } finally {
-      setBusy(false);
-    }
-  };
+      }),
+    onSuccess: (d) => navigate(`/drafts/${d.id}`),
+  });
+
+  if (group.error) return <ErrorBox error={group.error as ApiError} />;
+  if (!group.data || !me) return <PageSkeleton />;
+  const g = group.data;
 
   return (
-    <section>
-      <h1>{group.name}</h1>
-      <p>
-        Group total: <strong>{vnd(group.totalVnd)}</strong> · lowest cap:{' '}
-        <strong>{vnd(group.lowestCapVnd)}</strong>
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Member</th>
-            <th>Spending cap</th>
-          </tr>
-        </thead>
-        <tbody>
-          {group.members.map((m) => (
-            <tr key={m.userId}>
-              <td>
-                {m.name}
-                {m.isMe && ' (me)'}
-              </td>
-              <td className="num">{vnd(m.capVnd)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <>
+      <Link to="/groups" className={buttonClass('link', 'sm', 'mb-2 text-muted-foreground')}>
+        <ArrowLeft className="size-4" aria-hidden /> All groups
+      </Link>
+      <PageHeader title={g.name} description={`${g.members.length} member(s)`} />
 
-      <div className="row">
-        <form className="card" onSubmit={(e) => void saveCap(e)}>
-          <h2>My spending cap</h2>
-          <p className="muted">
-            Only you can set your own cap; nobody can change another member's.
-          </p>
-          <input
-            type="number"
-            min={0}
-            step={1000}
-            max={group.totalVnd}
-            value={cap}
-            onChange={(e) => setCap(e.target.value)}
-            required
-          />{' '}
-          ₫ <button type="submit">Save cap</button>
-          {capMsg && <p>{capMsg}</p>}
-        </form>
-        <div className="card">
-          <h2>Invite</h2>
-          <button onClick={() => void makeInvite()}>Create invite link</button>
-          {invite && (
-            <p>
-              <input readOnly value={invite} onFocus={(e) => e.target.select()} size={50} />
-            </p>
-          )}
-        </div>
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Stat icon={Wallet} label="Group total" value={vnd(g.totalVnd)} />
+        <Stat icon={Lock} label="Lowest cap" value={vnd(g.lowestCapVnd)} />
+        <Stat icon={Users} label="Members" value={String(g.members.length)} />
       </div>
 
-      <form className="card" onSubmit={(e) => void startPlan(e)}>
-        <h2>Plan a day</h2>
-        <label>
-          Date <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-        </label>{' '}
-        <label>
-          From{' '}
-          <input type="time" value={start} onChange={(e) => setStart(e.target.value)} required />
-        </label>{' '}
-        <label>
-          to <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} required />
-        </label>
-        <label>
-          Note (optional){' '}
-          <input
-            value={note}
-            maxLength={300}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. a slow morning, street food at night"
-            size={50}
-          />
-        </label>
-        <button type="submit" disabled={busy}>
-          {busy ? 'The agent is proposing places…' : 'Propose places'}
-        </button>
-        <p className="muted">
-          The draft is yours only. The group sees nothing until you press Save.
-        </p>
-      </form>
-      <ErrorBox error={error} />
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="grid min-w-0 content-start gap-6">
+          <Card>
+            <CardHeader
+              title="Plan a day"
+              description="The agent proposes places from the checked data; you pin or remove them, then it builds the schedule."
+            />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                propose.mutate();
+              }}
+            >
+              <CardContent className="grid gap-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label="Date">
+                    {(p) => (
+                      <Input
+                        {...p}
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        required
+                      />
+                    )}
+                  </Field>
+                  <Field label="From">
+                    {(p) => (
+                      <Input
+                        {...p}
+                        type="time"
+                        value={start}
+                        onChange={(e) => setStart(e.target.value)}
+                        required
+                      />
+                    )}
+                  </Field>
+                  <Field label="To">
+                    {(p) => (
+                      <Input
+                        {...p}
+                        type="time"
+                        value={end}
+                        onChange={(e) => setEnd(e.target.value)}
+                        required
+                      />
+                    )}
+                  </Field>
+                </div>
+                <Field label="Note (optional)" hint="A wish for the day, in your own words.">
+                  {(p) => (
+                    <Input
+                      {...p}
+                      value={note}
+                      maxLength={300}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="e.g. a slow morning, street food at night"
+                    />
+                  )}
+                </Field>
+                <ErrorBox error={propose.error as ApiError | null} />
+                {propose.isPending && (
+                  <Alert tone="info" title="The agent is looking for places…" live>
+                    It checks opening hours, menus and the weather. This usually takes under a
+                    minute.
+                  </Alert>
+                )}
+              </CardContent>
+              <CardFooter className="justify-between">
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Lock className="size-3.5" aria-hidden /> Private until you press Save
+                </span>
+                <Button type="submit" loading={propose.isPending}>
+                  <Sparkles className="size-4" aria-hidden />
+                  Propose places
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
 
-      {drafts.length > 0 && (
-        <>
-          <h2>My drafts (private)</h2>
-          <ul>
-            {drafts.map((d) => (
-              <li key={d.id}>
-                <Link to={`/drafts/${d.id}`}>{d.request.date}</Link> · {d.status}
-                {d.planId && ` · saved as plan #${d.planId}`}
-                {d.limitReached && <span className="warn"> · limit reached</span>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+          {drafts.data && drafts.data.drafts.length > 0 && (
+            <Card>
+              <CardHeader title="My drafts" description="Only you can see these." />
+              <CardContent className="grid gap-2">
+                {drafts.data.drafts.map((d) => (
+                  <Link
+                    key={d.id}
+                    to={`/drafts/${d.id}`}
+                    className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm hover:bg-muted"
+                  >
+                    <FileClock className="size-4 text-muted-foreground" aria-hidden />
+                    <span className="font-medium">{d.request.date}</span>
+                    <Badge className="capitalize">{d.status}</Badge>
+                    {d.planId && <Badge tone="success">Saved as plan #{d.planId}</Badge>}
+                    {d.limitReached && <Badge tone="destructive">Limit reached</Badge>}
+                    <ChevronRight className="ml-auto size-4 text-muted-foreground" aria-hidden />
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
-      <h2>Saved plans</h2>
-      {plans.length === 0 && <p className="muted">No saved plan yet.</p>}
-      {plans.map((p) => (
-        <div key={p.planId} className="card">
-          <h3>
-            Plan #{p.planId} · saved by {p.savedBy.name} · {vnd(p.perPersonVnd)} per person
-            {p.status !== 'saved' && <span className="warn"> · {p.status}</span>}
-          </h3>
-          <ScheduleTable stops={p.schedule.stops} places={p.places} />
+          <section className="grid gap-3">
+            <h2 className="text-lg font-semibold">Saved plans</h2>
+            {plans.isPending ? (
+              <Skeleton className="h-40 rounded-xl" />
+            ) : plans.data?.plans.length === 0 ? (
+              <EmptyState icon={CalendarDays} title="No saved plan yet">
+                Plans appear here for the whole group once someone presses Save.
+              </EmptyState>
+            ) : (
+              plans.data?.plans.map((p) => (
+                <Card key={p.planId}>
+                  <CardHeader
+                    title={`Plan #${p.planId}`}
+                    description={`Saved by ${p.savedBy.name} · ${new Date(p.savedAt).toLocaleString('en-GB')}`}
+                    action={
+                      <div className="flex flex-wrap gap-2">
+                        <Badge tone="primary">{vnd(p.perPersonVnd)} per person</Badge>
+                        {p.status !== 'saved' && <Badge tone="destructive">{p.status}</Badge>}
+                      </div>
+                    }
+                  />
+                  <CardContent>
+                    <ScheduleTable stops={p.schedule.stops} places={p.places} />
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </section>
         </div>
-      ))}
-    </section>
+
+        <aside className="grid content-start gap-6">
+          <Card>
+            <CardHeader title="Members" />
+            <CardContent>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Member</Th>
+                    <Th className="text-right">Cap</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.members.map((m) => (
+                    <tr key={m.userId}>
+                      <Td>
+                        {m.name}
+                        {m.isMe && (
+                          <Badge tone="primary" className="ml-2">
+                            You
+                          </Badge>
+                        )}
+                      </Td>
+                      <Td className="text-right tabular-nums">
+                        {m.capVnd === null ? (
+                          <span className="text-muted-foreground">No cap</span>
+                        ) : (
+                          vnd(m.capVnd)
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="My spending cap"
+              description="Only you can set yours; nobody can change another member's."
+            />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveCap.mutate();
+              }}
+            >
+              <CardContent className="grid gap-3">
+                <Field label="Cap" hint={`At most the group total, ${vnd(g.totalVnd)}.`}>
+                  {(p) => (
+                    <MoneyInput
+                      {...p}
+                      value={capValue}
+                      onChange={setCap}
+                      max={g.totalVnd}
+                      required
+                    />
+                  )}
+                </Field>
+                <ErrorBox error={saveCap.error as ApiError | null} />
+                <Button type="submit" variant="outline" loading={saveCap.isPending}>
+                  Save cap
+                </Button>
+              </CardContent>
+            </form>
+          </Card>
+
+          <InviteCard groupId={id} />
+        </aside>
+      </div>
+    </>
   );
 }
 
+interface InviteInfo {
+  groupName: string;
+  totalVnd: number;
+  memberCount: number;
+  alreadyMember: boolean;
+}
+
 export function JoinPage({ token }: { token: string }) {
-  const [info, setInfo] = useState<{
-    groupName: string;
-    totalVnd: number;
-    memberCount: number;
-    alreadyMember: boolean;
-  } | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  useEffect(() => {
-    api<typeof info>('GET', `/v1/invites/${encodeURIComponent(token)}`)
-      .then(setInfo)
-      .catch((e: ApiError) => setError(e));
-  }, [token]);
-  const accept = async () => {
-    try {
-      const g = await api<GroupView>('POST', `/v1/invites/${encodeURIComponent(token)}/accept`);
+  const info = useQuery({
+    queryKey: ['invite', token],
+    queryFn: () => api<InviteInfo>('GET', `/v1/invites/${encodeURIComponent(token)}`),
+  });
+  const queryClient = useQueryClient();
+  const accept = useMutation({
+    mutationFn: () => api<GroupView>('POST', `/v1/invites/${encodeURIComponent(token)}/accept`),
+    onSuccess: (g) => {
+      void queryClient.invalidateQueries({ queryKey: ['groups'] });
       navigate(`/groups/${g.id}`);
-    } catch (e) {
-      setError(e as ApiError);
-    }
-  };
-  if (error) return <ErrorBox error={error} />;
-  if (!info) return <p>Loading…</p>;
+    },
+  });
+
+  if (info.error) return <ErrorBox error={info.error as ApiError} />;
+  if (!info.data) return <PageSkeleton />;
   return (
-    <section className="card narrow">
-      <h1>Join “{info.groupName}”</h1>
-      <p>
-        {info.memberCount} member(s) · group total {vnd(info.totalVnd)}
-      </p>
-      <button onClick={() => void accept()}>
-        {info.alreadyMember ? 'Open the group' : 'Join the group'}
-      </button>
-    </section>
+    <Card className="mx-auto max-w-md">
+      <CardContent className="grid justify-items-center gap-4 p-8 text-center">
+        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
+          <Users className="size-7" aria-hidden />
+        </span>
+        <div className="grid gap-1">
+          <p className="text-sm text-muted-foreground">You are invited to</p>
+          <h1 className="text-2xl font-semibold">{info.data.groupName}</h1>
+          <p className="text-sm text-muted-foreground">
+            {info.data.memberCount} member(s) · group total {vnd(info.data.totalVnd)}
+          </p>
+        </div>
+        <ErrorBox error={accept.error as ApiError | null} />
+        <Button
+          size="lg"
+          className="w-full"
+          onClick={() => accept.mutate()}
+          loading={accept.isPending}
+        >
+          {info.data.alreadyMember ? 'Open the group' : 'Join the group'}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
