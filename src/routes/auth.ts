@@ -90,9 +90,10 @@ export function authRouter(deps: AuthDeps): Router {
     }
     const row = parsed.success
       ? (db
-          .prepare('SELECT id, email, name, password_hash FROM users WHERE email = ?')
+          .prepare('SELECT id, email, name, role, password_hash FROM users WHERE email = ?')
           .get(parsed.data.email) as
-          { id: number; email: string; name: string; password_hash: string } | undefined)
+          | { id: number; email: string; name: string; role: string; password_hash: string }
+          | undefined)
       : undefined;
     // Hash even for an unknown email, so the answer time does not tell which emails exist.
     const ok = verifyPassword(
@@ -107,7 +108,7 @@ export function authRouter(deps: AuthDeps): Router {
     limiter.succeeded(ip, row.email);
     const token = sessions.create(row.id);
     setSessionCookie(res, token, secureCookies);
-    res.json({ user: { id: row.id, email: row.email, name: row.name }, token });
+    res.json({ user: { id: row.id, email: row.email, name: row.name, role: row.role }, token });
   });
 
   router.post('/v1/auth/logout', (req, res) => {

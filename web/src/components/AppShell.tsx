@@ -7,6 +7,7 @@ import {
   Compass,
   LogIn,
   LogOut,
+  MapPinned,
   Menu,
   Monitor,
   Moon,
@@ -45,6 +46,7 @@ interface NavItem {
 export const NAV: NavItem[] = [
   { to: '/', label: 'Explore', icon: Search },
   { to: '/groups', label: 'Groups', icon: Users, auth: true },
+  { to: '/me/places', label: 'My places', icon: MapPinned, auth: true },
   { to: '/profile', label: 'Profile', icon: UserRound, auth: true },
 ];
 
@@ -97,6 +99,11 @@ function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         <DropdownMenuLabel>
           <div className="font-medium">{user.name}</div>
           <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+          {user.role && user.role !== 'member' && (
+            <span className="mt-1 inline-block rounded bg-primary-soft px-1.5 py-0.5 text-xs font-medium text-primary capitalize">
+              {user.role}
+            </span>
+          )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/profile')}>

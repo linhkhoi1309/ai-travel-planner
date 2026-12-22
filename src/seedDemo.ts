@@ -62,3 +62,26 @@ export function seedDemo(db: Db, password: string, now: () => Date = () => new D
   });
   return true;
 }
+
+// The PA#5 marking accounts for the roles other than member (ACCESS.md lists
+// them with DEMO_PASSWORD). They hold no real data and belong to no group.
+export const ROLE_ACCOUNTS = [
+  { email: 'business@atp-demo.test', name: 'Demo Business', role: 'business' },
+  { email: 'admin@atp-demo.test', name: 'Demo Admin', role: 'admin' },
+  { email: 'observer@atp-demo.test', name: 'Demo Observer', role: 'observer' },
+] as const;
+
+/** Creates each missing role account; returns how many it created. */
+export function seedRoles(db: Db, password: string, now: () => Date = () => new Date()): number {
+  return transaction(db, () => {
+    let created = 0;
+    for (const a of ROLE_ACCOUNTS) {
+      if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(a.email)) continue;
+      db.prepare(
+        'INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)',
+      ).run(a.email, a.name, hashPassword(password), a.role, now().toISOString());
+      created++;
+    }
+    return created;
+  });
+}

@@ -21,6 +21,7 @@ import { Table, Td, Th } from '../components/ui/table';
 import { cn } from '../lib/cn';
 import { categoryLook, photos, PRICE_LEVELS } from '../lib/places';
 import { ErrorBox } from './common';
+import { ReviewsSection, VisitCard } from './PlaceVisit';
 
 const DAY: Record<string, string> = {
   mon: 'Mon',
@@ -259,9 +260,11 @@ export function PlacePage({ id }: { id: string }) {
               report it on a stop of a saved plan.
             </p>
           </section>
+          <ReviewsSection placeId={place.id} />
         </div>
 
         <aside className="grid content-start gap-4">
+          <VisitCard placeId={place.id} />
           <Card>
             <CardContent className="grid gap-4 text-sm">
               <div className="flex gap-3">

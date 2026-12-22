@@ -16,14 +16,18 @@ const MAX_TOTAL_VND = 1_000_000_000;
 /** A path parameter as one string ('' when absent or repeated). */
 const param = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+const TotalVnd = z
+  .number()
+  .int('must be an integer number of VND')
+  .positive('must be above 0')
+  .max(MAX_TOTAL_VND, `must be at most ${MAX_TOTAL_VND}`);
+
 const CreateGroup = z.object({
   name: z.string().trim().min(1, 'is required').max(80),
-  totalVnd: z
-    .number()
-    .int('must be an integer number of VND')
-    .positive('must be above 0')
-    .max(MAX_TOTAL_VND, `must be at most ${MAX_TOTAL_VND}`),
+  totalVnd: TotalVnd,
 });
+
+const PatchGroup = z.object({ totalVnd: TotalVnd });
 
 export function groupsRouter(groups: GroupsRepo, sessions: Sessions): Router {
   const router = Router();
@@ -39,6 +43,7 @@ export function groupsRouter(groups: GroupsRepo, sessions: Sessions): Router {
       name: g.name,
       totalVnd: g.totalVnd,
       lowestCapVnd: caps.length > 0 ? Math.min(...caps) : null,
+      canEditTotal: groups.ownerOf(groupId) === userId,
       members: members.map((m) => ({
         userId: m.userId,
         name: m.name,
@@ -76,6 +81,44 @@ export function groupsRouter(groups: GroupsRepo, sessions: Sessions): Router {
       return;
     }
     res.json(view(groupId, me));
+  });
+
+  // The total, by the member who created the group (brief section 4, part 4).
+  router.patch('/v1/groups/:groupId', auth, json, (req, res) => {
+    const me = currentUser(res).id;
+    const groupId = parsePositiveId(param(req.params.groupId));
+    if (groupId === null || !groups.visibleTo(groupId, me)) {
+      notFound(res);
+      return;
+    }
+    if (groups.ownerOf(groupId) !== me) {
+      sendProblem(
+        res,
+        'not-group-owner',
+        'Only the member who created the group can change its total.',
+      );
+      return;
+    }
+    const parsed = PatchGroup.safeParse(req.body);
+    if (!parsed.success) {
+      sendProblem(res, 'validation', 'Some fields are invalid.', {
+        errors: zodFieldErrors(parsed.error),
+      });
+      return;
+    }
+    const out = groups.setTotal(groupId, parsed.data.totalVnd);
+    if (out === 'below-cap') {
+      sendProblem(
+        res,
+        'total-below-cap',
+        'A member has a cap above this total; lower that cap first.',
+        {
+          errors: [{ pointer: '/totalVnd', detail: 'is below a member cap' }],
+        },
+      );
+      return;
+    }
+    res.json({ ...view(groupId, me), affectedPlans: out.affectedPlans });
   });
 
   router.post('/v1/groups/:groupId/invites', auth, (req, res) => {

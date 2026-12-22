@@ -85,10 +85,52 @@ export interface MenuItem {
   price_vnd: number;
 }
 
+export type Role = 'member' | 'business' | 'admin' | 'observer';
+
 export interface User {
   id: number;
   email: string;
   name: string;
+  role?: Role;
+}
+
+/** A place in the caller's lists (GET /v1/me/places). */
+export interface MyPlace {
+  placeId: string;
+  name: string;
+  category: string | null;
+  district: string | null;
+  lat: number | null;
+  lon: number | null;
+}
+
+export interface MyPlaces {
+  wantToGo: (MyPlace & { addedAt: string })[];
+  visited: (MyPlace & { checkins: number; lastAt: string })[];
+}
+
+/** What the caller did at one place (GET /v1/me/places/:id). */
+export interface MyPlaceState {
+  wantToGo: boolean;
+  checkins: number;
+  lastCheckinAt: string | null;
+  review: { rating: number; text: string; updatedAt: string } | null;
+}
+
+export interface Review {
+  id: number;
+  author: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+  mine: boolean;
+}
+
+export interface Reviews {
+  count: number;
+  average: number | null;
+  reviews: Review[];
 }
 
 /** GET /version: the commit the deployment runs. */
@@ -102,6 +144,8 @@ export interface GroupView {
   name: string;
   totalVnd: number;
   lowestCapVnd: number | null;
+  /** True for the member who created the group, the only one who may change the total. */
+  canEditTotal?: boolean;
   members: { userId: number; name: string; capVnd: number | null; isMe: boolean }[];
 }
 
