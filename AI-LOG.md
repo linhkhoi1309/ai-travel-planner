@@ -464,6 +464,14 @@ Kept: `eval` no longer runs on a push to `main`; it still runs on every pull req
 Changed: nothing.
 Rejected: skipping `eval` on pull requests that change only docs or tests. GitHub counts a skipped required job as passed, so the gate would show "skipped" on some pull requests, for about $0.50 in all. Running only a subset of the dev set on pull requests (in our plan) was also left out: this late, changing what the gate scores is a bigger risk than the saving.
 
+## 2026-12-17 — the merge queue, the repeated runs and PA4.md (Khoi, PA#4 tasks 2.2, 2.8)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: find out why the eval of #55 was red, get the four open PRs onto `main`, redeploy, run the three repeated runs and write PA4.md sections 1–7.
+Kept: #55's red run was not the agent: from `o08` on, every model call was refused with "credit balance is too low", and the empty plans failed `eval.mjs` (6 of 11 own, 2 of 2 rain). The Console showed $5.00 of credit but the organization's $5 monthly spend limit at 100%, which blocks every key until January whatever the balance; Khoi raised it to $10. One 5-token call with the `marking.env` key confirmed the API answers again. The PRs were then merged one at a time (#55, #54, #51, #53), each updated from `main` only after the one before it landed, AI-LOG conflicts kept as both sides in date order. `main` at `b9c7d71` was deployed and checked: 429 with `Retry-After` on the 11th wrong password, no key in the one script the page loads. The three repeated runs used a tag (`repeats-b9c7d71`) so the commit could not move, each started after the previous one finished: 0 of 26 requests flipped, 100% tool structure in all three, dev p90 34.5–46.0 s.
+Changed: the first draft of PA4.md gave the dev p90 of today's CI runs as 34.9–44.9 s; #51's run had 47.3 s, so the range and the band it implies were corrected. The proof that #52 changed no data used `git diff 7385bc7^ 5d62af6`, which ends at a merge that brings in #49's requests; it now ends at the fixing commit `162a0d9`. "What zero does not say" first counted 78 plans for the rule of three; they are 26 requests three times, so the bound is 3/26, not 3/78.
+Rejected: a plain `railway redeploy`, as we had noted after PA#3: it restarts the last build as it is, here PA#3's `c3aa87b`; the deploy names the commit (`--commit`). Making `eval` itself go red on purpose with a broken agent, so the blocked PR shows a red eval and not a red `checks`: it spends credit on a change we would never merge, and PA4.md says instead why #52 is caught by a test. Linking the tag's CI run from the tagged commit, which cannot exist before the tag: PA4.md links the Actions list filtered on `pa4`.
+
 ## 2026-12-21 — red-team report on 23127325-23127443 (Bao, PA#4 criterion 5)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -489,3 +497,11 @@ Changed: the first package pattern also matched relative imports and listed `.` 
 Rejected: a subset of the dev set on pull requests (it changes what the gate scores); prompt caching in the agent (it would cut the input cost, two thirds of a run, in CI and on the deployment, but it changes the agent and its cost counter three days before the tag, so it is a separate decision).
 
 Follow-up, same day: an on/off switch, asked for by Khoi to save credit while building. `vars.EVAL_ENABLED != 'false'` sits in the pull-request clause of `eval` only, so tags (`pa5`) and manual runs still always run it; with the variable unset the eval runs as before. When it is off, the `changes` job writes a warning annotation and a summary line, so a skip is never read as a pass. A test (written first, red in `94054e5`) checks the switch is inside the pull-request clause and nowhere else. The risk stays as discussed: while it is off, an agent change merges unscored, so it is turned on (or CI run by hand) before merging one.
+
+## 2026-12-22 — the PA#4 self-assessment after the red-team report (Khoi)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix #56 before merging it, as Bao's #61 description asked: `SELF_ASSESSMENT_REPORT.md` still said no red-team target was assigned and `docs/red-team/` was absent.
+Kept: Criterion 5's row and "What we did not manage" now point to `docs/red-team/23127325-23127443.md` and say it was added on 2026-12-21, after the `pa4` tag of 2026-12-17, run on a local build of their code (not their deployment), with RT-09 not run. The claimed score is unchanged; the copy at the `pa4` tag stays as it was.
+Changed: nothing.
+Rejected: rewriting the file as if the report had existed at the tag.
