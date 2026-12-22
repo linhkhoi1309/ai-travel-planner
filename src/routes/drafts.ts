@@ -106,6 +106,9 @@ interface DraftRow {
   budget: string;
   created_at: string;
   updated_at: string;
+  mode: 'agent' | 'manual';
+  edits: number;
+  violations_blocked: number;
 }
 
 const param = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -210,6 +213,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
     return {
       id: row.id,
       groupId: row.group_id,
+      mode: row.mode,
       status: row.status,
       request: JSON.parse(row.request) as PlanRequest,
       proposal: proposal && {
@@ -315,6 +319,49 @@ export function draftsRouter(deps: DraftsDeps): Router {
   const reload = (id: string) =>
     db.prepare('SELECT * FROM drafts WHERE id = ?').get(id) as unknown as DraftRow;
 
+  /** Criterion 4 starts the clock here, in both modes: the person has sent the request. */
+  const planOpened = (mode: 'agent' | 'manual', id: string, groupId: number, me: number) => {
+    setRunId(`run_${id}`);
+    log.info('plan.opened', { mode, draftId: id, groupId, person: me });
+  };
+
+  const manualDraft = (res: Response) =>
+    sendProblem(res, 'manual-draft', 'This draft is built by hand; the agent does not work on it.');
+
+  /** Manual mode (part 6): a draft with no model, edited with PATCH and saved with the same Save. */
+  router.post('/v1/groups/:groupId/manual', auth, json, async (req, res) => {
+    const me = currentUser(res).id;
+    const groupId = parsePositiveId(param(req.params.groupId));
+    if (groupId === null || !groups.visibleTo(groupId, me)) {
+      sendProblem(res, 'group-not-found', 'No group with this id is visible to you.');
+      return;
+    }
+    const parsed = ProposeBody.safeParse(req.body);
+    if (!parsed.success) {
+      sendProblem(res, 'validation', 'Some fields are invalid.', {
+        errors: zodFieldErrors(parsed.error),
+      });
+      return;
+    }
+    const { date, start, end } = parsed.data;
+    const id = randomBytes(16).toString('hex');
+    const at = now().toISOString();
+    db.prepare(
+      `INSERT INTO drafts (id, owner_id, group_id, status, mode, request, budget, created_at, updated_at)
+       VALUES (?, ?, ?, 'confirmed', 'manual', ?, ?, ?, ?)`,
+    ).run(
+      id,
+      me,
+      groupId,
+      JSON.stringify({ date, start, end }),
+      JSON.stringify(newBudget()),
+      at,
+      at,
+    );
+    planOpened('manual', id, groupId, me);
+    res.status(201).json(view(reload(id), await contextFor(groupId, me)));
+  });
+
   router.post('/v1/groups/:groupId/agent/propose', auth, json, async (req, res) => {
     const me = currentUser(res).id;
     const groupId = parsePositiveId(param(req.params.groupId));
@@ -379,6 +426,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
       `INSERT INTO drafts (id, owner_id, group_id, status, request, budget, created_at, updated_at)
        VALUES (?, ?, ?, 'proposed', ?, ?, ?, ?)`,
     ).run(id, me, groupId, JSON.stringify(request), JSON.stringify(newBudget()), at, at);
+    planOpened('agent', id, groupId, me);
 
     running.add(id);
     try {
@@ -416,6 +464,10 @@ export function draftsRouter(deps: DraftsDeps): Router {
     const row = ownDraft(param(req.params.id), me);
     if (!row) {
       notFound(res);
+      return;
+    }
+    if (row.mode === 'manual') {
+      manualDraft(res);
       return;
     }
     const parsed = ConfirmBody.safeParse(req.body);
@@ -463,6 +515,10 @@ export function draftsRouter(deps: DraftsDeps): Router {
     const row = ownDraft(param(req.params.id), me);
     if (!row) {
       notFound(res);
+      return;
+    }
+    if (row.mode === 'manual') {
+      manualDraft(res);
       return;
     }
     if (row.status === 'proposed' || !row.proposal) {
@@ -571,18 +627,24 @@ export function draftsRouter(deps: DraftsDeps): Router {
       });
       return;
     }
-    db.prepare(`UPDATE drafts SET status = 'built', schedule = ?, updated_at = ? WHERE id = ?`).run(
-      JSON.stringify(parsed.data.schedule),
-      now().toISOString(),
-      row.id,
-    );
+    db.prepare(
+      `UPDATE drafts SET status = 'built', schedule = ?, edits = edits + 1, updated_at = ?
+       WHERE id = ?`,
+    ).run(JSON.stringify(parsed.data.schedule), now().toISOString(), row.id);
     setRunId(`run_${row.id}`);
     log.info('plan.edit', {
-      mode: 'agent',
+      mode: row.mode,
       draftId: row.id,
+      edits: row.edits + 1,
       stops: parsed.data.schedule.stops.length,
     });
-    res.json(view(reload(row.id), await contextFor(row.group_id, me)));
+    const shown = view(reload(row.id), await contextFor(row.group_id, me));
+    log.info('plan.validate', {
+      mode: row.mode,
+      draftId: row.id,
+      violations: shown.validation?.violations.length ?? 0,
+    });
+    res.json(shown);
   });
 
   router.post('/v1/drafts/:id/save', auth, async (req, res) => {
@@ -640,8 +702,11 @@ export function draftsRouter(deps: DraftsDeps): Router {
       });
     if (!validation.ok || !cost) {
       saveSpan(false, { blocked: true, violations: validation.violations.length });
+      db.prepare('UPDATE drafts SET violations_blocked = violations_blocked + 1 WHERE id = ?').run(
+        row.id,
+      );
       log.info('plan.save_blocked', {
-        mode: 'agent',
+        mode: row.mode,
         draftId: row.id,
         violations: validation.violations.length,
         rules,
@@ -680,12 +745,16 @@ export function draftsRouter(deps: DraftsDeps): Router {
       return Number(lastInsertRowid);
     });
     saveSpan(true, { planId });
+    const done = reload(row.id);
     log.info('plan.saved', {
-      mode: 'agent',
+      mode: row.mode,
       planId,
       draftId: row.id,
       groupId: row.group_id,
-      violationsBlocked: 0,
+      person: me,
+      edits: done.edits,
+      violationsBlocked: done.violations_blocked,
+      seconds: (now().getTime() - Date.parse(row.created_at)) / 1000,
     });
     res.status(201).json({ planId, groupId: row.group_id });
   });
@@ -699,12 +768,14 @@ export function draftsRouter(deps: DraftsDeps): Router {
     }
     const rows = db
       .prepare(
-        `SELECT p.id, p.status, p.schedule, p.cost, p.saved_at, p.saved_by, u.name AS saved_by_name
-         FROM plans p LEFT JOIN users u ON u.id = p.saved_by
+        `SELECT p.id, p.status, p.schedule, p.cost, p.saved_at, p.saved_by, u.name AS saved_by_name,
+                d.mode
+         FROM plans p LEFT JOIN users u ON u.id = p.saved_by LEFT JOIN drafts d ON d.id = p.draft_id
          WHERE p.group_id = ? AND p.draft_id IS NOT NULL ORDER BY p.id`,
       )
       .all(groupId) as {
       id: number;
+      mode: 'agent' | 'manual' | null;
       status: string;
       schedule: string;
       cost: string;
@@ -718,6 +789,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
         const cost = JSON.parse(p.cost) as ReturnType<typeof costView>;
         return {
           planId: p.id,
+          mode: p.mode ?? 'agent',
           status: p.status,
           savedAt: p.saved_at,
           savedBy: { userId: p.saved_by, name: p.saved_by_name },

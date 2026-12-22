@@ -5,6 +5,7 @@
 //   GET /v1/ops/logs?q=&event=      log lines, newest first
 //   GET /v1/ops/metrics?window=     24h | 7d
 //   GET /v1/ops/alerts              the SLO now and the alert history
+//   GET /v1/ops/plan-sessions       each plan from opened to saved, per mode (criterion 4)
 import { Router } from 'express';
 import { requireRole } from '../auth/middleware.js';
 import type { Sessions } from '../auth/sessions.js';
@@ -141,6 +142,28 @@ export function opsRouter({ db, sessions, now, spendCapUsd }: OpsDeps): Router {
       return;
     }
     res.json(metrics(db, now(), w as Window, spendCapUsd));
+  });
+
+  // One row per draft: when it was opened, when (if) it was saved, the
+  // seconds between, the hand edits and the saves the validator blocked. The
+  // person is a user id; the names stay out (trap 2).
+  router.get('/v1/ops/plan-sessions', ops, (_req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT 'run_' || d.id AS runId, d.mode, d.owner_id AS userId, d.group_id AS groupId,
+           json_extract(d.request, '$.date') AS date, d.created_at AS openedAt,
+           p.saved_at AS savedAt, p.id AS planId, d.edits, d.violations_blocked AS violationsBlocked
+         FROM drafts d LEFT JOIN plans p ON p.draft_id = d.id
+         ORDER BY d.created_at DESC LIMIT 500`,
+      )
+      .all() as { openedAt: string; savedAt: string | null }[];
+    res.json({
+      sessions: rows.map((r) => ({
+        ...r,
+        saved: r.savedAt !== null,
+        seconds: r.savedAt ? (Date.parse(r.savedAt) - Date.parse(r.openedAt)) / 1000 : null,
+      })),
+    });
   });
 
   router.get('/v1/ops/alerts', ops, (_req, res) => {

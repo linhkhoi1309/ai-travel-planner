@@ -142,6 +142,11 @@ const MIGRATIONS: string[] = [
      detail TEXT NOT NULL,
      notified INTEGER NOT NULL DEFAULT 0
    );`,
+  `-- PA#5 part 6: a draft is built by the agent or by hand; edits and saves the
+   -- validator blocked are counted for criterion 4.
+   ALTER TABLE drafts ADD COLUMN mode TEXT NOT NULL DEFAULT 'agent' CHECK (mode IN ('agent', 'manual'));
+   ALTER TABLE drafts ADD COLUMN edits INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE drafts ADD COLUMN violations_blocked INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export type Db = DatabaseSync;
