@@ -87,6 +87,8 @@ While working on the screens, `npm run dev:web` serves them with hot reload on h
 
 Save runs the validator (V1–V5) on the stored schedule, with the caps as they are at Save, and answers `422 plan-invalid` with `violations[{rule, stop, detail}]`. Saving the same draft twice returns the same `planId`.
 
+**Manual mode (PA#5):** `POST /v1/groups/:id/manual {date, start, end}` opens a draft with `mode: "manual"` and no model call. It is edited with the same `PATCH /v1/drafts/:id` and saved with the same `POST /v1/drafts/:id/save`, so the same validator decides; `build` and `confirm-places` answer `409 manual-draft`. Both modes log `plan.opened` (when the request is sent), `plan.edit` and `plan.validate` (each hand edit), `plan.save_blocked` and `plan.saved` (with `edits`, `violationsBlocked` and `seconds` since opened), all with the draft's run id. `GET /v1/ops/plan-sessions` (admin, observer) lists them per mode.
+
 ## Place data
 
 We use the class's shared place data as the product owners publish it in their repository, [DuyITLOR/ai-travel-planner `data/`](https://github.com/DuyITLOR/ai-travel-planner/tree/main/data), at commit **`50d277c`** (December 9, 2026; places checked on 24/11/2026): 150 places, 602 menu items and the motorbike travel-time matrix. This is the version `travel-eval/dev-set/README.md` names. The files are in [`data/`](data/), copied **byte for byte** and never edited. `.gitattributes` turns off line-ending conversion for them, and prettier and eslint skip them. Its own README (in Vietnamese) is [`data/README.md`](data/README.md).

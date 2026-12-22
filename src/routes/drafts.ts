@@ -814,12 +814,13 @@ export function draftsRouter(deps: DraftsDeps): Router {
     }
     const rows = db
       .prepare(
-        `SELECT d.id, d.status, d.request, d.limit_reached, d.updated_at, p.id AS plan_id
+        `SELECT d.id, d.mode, d.status, d.request, d.limit_reached, d.updated_at, p.id AS plan_id
          FROM drafts d LEFT JOIN plans p ON p.draft_id = d.id
          WHERE d.group_id = ? AND d.owner_id = ? ORDER BY d.updated_at DESC LIMIT 20`,
       )
       .all(groupId, me) as {
       id: string;
+      mode: 'agent' | 'manual';
       status: string;
       request: string;
       limit_reached: string | null;
@@ -829,6 +830,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
     res.json({
       drafts: rows.map((d) => ({
         id: d.id,
+        mode: d.mode,
         status: d.status,
         request: JSON.parse(d.request) as PlanRequest,
         limitReached: d.limit_reached,

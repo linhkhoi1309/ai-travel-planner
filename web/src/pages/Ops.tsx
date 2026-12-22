@@ -4,7 +4,7 @@
 // and the raw log lines. Read-only; ids and counts only, never a name.
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, BellRing, Gauge, ListTree, ScrollText, Search } from 'lucide-react';
+import { Activity, BellRing, Gauge, ListTree, ScrollText, Search, Timer } from 'lucide-react';
 import { api } from '../api';
 import { Link, NavLink } from '../components/Link';
 import { Badge } from '../components/ui/badge';
@@ -112,6 +112,7 @@ const usd = (x: number) => `$${x.toFixed(4)}`;
 const TABS = [
   { to: '/ops', label: 'Dashboard', icon: Gauge },
   { to: '/ops/runs', label: 'Runs', icon: ListTree },
+  { to: '/ops/plans', label: 'Plans', icon: Timer },
   { to: '/ops/alerts', label: 'Alerts', icon: BellRing },
   { to: '/ops/logs', label: 'Logs', icon: ScrollText },
 ];
@@ -718,8 +719,9 @@ export function OpsAlerts() {
 }
 
 export function OpsLogs() {
-  const [input, setInput] = useState('');
-  const [filter, setFilter] = useState({ q: '', event: '' });
+  const initial = new URLSearchParams(location.search).get('q') ?? '';
+  const [input, setInput] = useState(initial);
+  const [filter, setFilter] = useState({ q: initial, event: '' });
   const [event, setEvent] = useState('');
   const q = useQuery({
     queryKey: ['ops', 'logs', filter],
@@ -762,6 +764,118 @@ export function OpsLogs() {
       </form>
       <ErrorBox error={q.error} />
       {q.isPending ? <PageSkeleton /> : <LogTable logs={q.data?.logs ?? []} />}
+    </OpsFrame>
+  );
+}
+
+interface PlanSession {
+  runId: string;
+  mode: 'agent' | 'manual';
+  userId: number;
+  groupId: number;
+  date: string;
+  openedAt: string;
+  savedAt: string | null;
+  planId: number | null;
+  edits: number;
+  violationsBlocked: number;
+  saved: boolean;
+  seconds: number | null;
+}
+
+/** Each plan from plan.opened to plan.saved, per mode: the numbers behind docs/manual-vs-agent.md. */
+export function OpsPlans() {
+  const [mode, setMode] = useState<'all' | 'agent' | 'manual'>('all');
+  const q = useQuery({
+    queryKey: ['ops', 'plan-sessions'],
+    queryFn: () => api<{ sessions: PlanSession[] }>('GET', '/v1/ops/plan-sessions'),
+    refetchInterval: 15_000,
+  });
+  const rows = (q.data?.sessions ?? []).filter((s) => mode === 'all' || s.mode === mode);
+  const median = (m: 'agent' | 'manual') => {
+    const xs = (q.data?.sessions ?? [])
+      .filter((s) => s.mode === m && s.seconds !== null)
+      .map((s) => s.seconds!)
+      .sort((a, b) => a - b);
+    if (xs.length === 0) return null;
+    const mid = Math.floor(xs.length / 2);
+    return xs.length % 2 ? xs[mid]! : (xs[mid - 1]! + xs[mid]!) / 2;
+  };
+  const agent = median('agent');
+  const manual = median('manual');
+  return (
+    <OpsFrame
+      title="Plans, agent and manual"
+      description="From the request (plan.opened) to Save (plan.saved), as the person lived it, waits for the model included."
+    >
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Median, agent" value={agent === null ? '–' : secs(agent * 1000)} />
+        <Stat label="Median, manual" value={manual === null ? '–' : secs(manual * 1000)} />
+        <Stat
+          label="Agent / manual"
+          value={agent !== null && manual ? (agent / manual).toFixed(2) : '–'}
+          hint="medians over all saved plans; the write-up pairs them per request"
+        />
+        <Stat label="Saved plans" value={(q.data?.sessions ?? []).filter((s) => s.saved).length} />
+      </div>
+      <div className="mb-4">
+        <Select
+          value={mode}
+          onChange={(e) => setMode(e.target.value as 'all' | 'agent' | 'manual')}
+          aria-label="Mode"
+          className="w-40"
+        >
+          <option value="all">Both modes</option>
+          <option value="agent">Agent</option>
+          <option value="manual">Manual</option>
+        </Select>
+      </div>
+      <ErrorBox error={q.error} />
+      {q.isPending ? (
+        <PageSkeleton />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={Timer} title="No plans yet" />
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Opened</Th>
+              <Th>Mode</Th>
+              <Th>Run</Th>
+              <Th className="text-right">Opened → saved</Th>
+              <Th className="text-right">Edits</Th>
+              <Th className="text-right">Saves blocked</Th>
+              <Th>User / group</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.runId}>
+                <Td className="whitespace-nowrap tabular-nums">{time(s.openedAt)}</Td>
+                <Td>
+                  <Badge tone={s.mode === 'agent' ? 'primary' : 'accent'}>{s.mode}</Badge>
+                </Td>
+                <Td>
+                  <Link
+                    to={`/ops/logs?q=${s.runId}`}
+                    className="font-mono text-xs underline-offset-2 hover:underline"
+                  >
+                    {s.runId.slice(0, 16)}…
+                  </Link>
+                </Td>
+                <Td className="text-right tabular-nums">
+                  {s.seconds === null ? <Badge>not saved</Badge> : secs(s.seconds * 1000)}
+                </Td>
+                <Td className="text-right tabular-nums">{s.edits}</Td>
+                <Td className="text-right tabular-nums">{s.violationsBlocked}</Td>
+                <Td className="text-xs text-muted-foreground">
+                  #{s.userId} / #{s.groupId}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
     </OpsFrame>
   );
 }
