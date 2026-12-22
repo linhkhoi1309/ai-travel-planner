@@ -53,7 +53,11 @@ export function companionsRouter({ db, sessions, model, now }: CompanionsDeps): 
     return [...(JSON.parse(row.interests) as string[])].sort();
   };
 
-  /** The cached score of a pair, or a new one (stored) when the lists changed. */
+  /**
+   * The cached model score of a pair, or a new one when the lists changed. A
+   * fallback score is never stored or read back, so the next list asks the
+   * model again instead of keeping the overlap score after an outage.
+   */
   const pairScore = async (me: number, other: number): Promise<MatchScore> => {
     const [a, b] = me < other ? [me, other] : [other, me];
     const ia = interestsOf(a);
@@ -61,11 +65,13 @@ export function companionsRouter({ db, sessions, model, now }: CompanionsDeps): 
     const key = `${ia.join(',')}|${ib.join(',')}`;
     const cached = db
       .prepare(
-        'SELECT score, reason, source FROM companion_scores WHERE user_a = ? AND user_b = ? AND interests_key = ?',
+        `SELECT score, reason, source FROM companion_scores
+         WHERE user_a = ? AND user_b = ? AND interests_key = ? AND source = 'model'`,
       )
       .get(a, b, key) as MatchScore | undefined;
     if (cached) return cached;
     const fresh = ia.length || ib.length ? await scoreMatch(model, ia, ib) : overlapScore(ia, ib);
+    if (fresh.source === 'fallback') return fresh;
     db.prepare(
       `INSERT INTO companion_scores (user_a, user_b, interests_key, score, reason, source, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)
