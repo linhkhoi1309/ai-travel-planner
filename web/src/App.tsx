@@ -20,6 +20,12 @@ const PlacePage = lazy(() => import('./pages/Place').then((m) => ({ default: m.P
 const MyPlacesPage = lazy(() =>
   import('./pages/MyPlaces').then((m) => ({ default: m.MyPlacesPage })),
 );
+const ops = () => import('./pages/Ops');
+const OpsDashboard = lazy(() => ops().then((m) => ({ default: m.OpsDashboard })));
+const OpsRuns = lazy(() => ops().then((m) => ({ default: m.OpsRuns })));
+const OpsRun = lazy(() => ops().then((m) => ({ default: m.OpsRun })));
+const OpsAlerts = lazy(() => ops().then((m) => ({ default: m.OpsAlerts })));
+const OpsLogs = lazy(() => ops().then((m) => ({ default: m.OpsLogs })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 
 export { useMe };
@@ -44,6 +50,9 @@ export function App() {
   let page: ReactNode;
   let m: Record<string, string> | null;
   const needUser = (node: ReactNode) => (user ? node : <AuthPage onSignedIn={onSignedIn} />);
+  // Operations: admin and observer only (the API answers 403 to the rest too).
+  const needOps = (node: ReactNode) =>
+    needUser(user && (user.role === 'admin' || user.role === 'observer') ? node : <NotFoundPage />);
 
   if (user === undefined) page = <PageSkeleton />;
   else if (match('/', path)) page = <SearchPage />;
@@ -55,6 +64,11 @@ export function App() {
   else if ((m = match('/groups/:id', path))) page = needUser(<GroupPage id={Number(m.id)} />);
   else if ((m = match('/join/:token', path))) page = needUser(<JoinPage token={m.token!} />);
   else if ((m = match('/drafts/:id', path))) page = needUser(<DraftPage id={m.id!} />);
+  else if (match('/ops', path)) page = needOps(<OpsDashboard />);
+  else if (match('/ops/runs', path)) page = needOps(<OpsRuns />);
+  else if ((m = match('/ops/runs/:id', path))) page = needOps(<OpsRun runId={m.id!} />);
+  else if (match('/ops/alerts', path)) page = needOps(<OpsAlerts />);
+  else if (match('/ops/logs', path)) page = needOps(<OpsLogs />);
   else page = <NotFoundPage />;
 
   return (

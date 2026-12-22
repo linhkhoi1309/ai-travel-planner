@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Activity,
   Compass,
   LogIn,
   LogOut,
@@ -17,7 +18,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { api, type User, type Version } from '../api';
+import { api, type Role, type User, type Version } from '../api';
 import { cn } from '../lib/cn';
 import { useTheme, type ThemeChoice } from '../lib/theme';
 import { Link, NavLink } from './Link';
@@ -41,6 +42,8 @@ interface NavItem {
   icon: LucideIcon;
   /** Shown only to a signed-in user. */
   auth?: boolean;
+  /** Shown only to these roles. */
+  roles?: Role[];
 }
 
 export const NAV: NavItem[] = [
@@ -48,6 +51,7 @@ export const NAV: NavItem[] = [
   { to: '/groups', label: 'Groups', icon: Users, auth: true },
   { to: '/me/places', label: 'My places', icon: MapPinned, auth: true },
   { to: '/profile', label: 'Profile', icon: UserRound, auth: true },
+  { to: '/ops', label: 'Ops', icon: Activity, auth: true, roles: ['admin', 'observer'] },
 ];
 
 const THEMES: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
@@ -201,7 +205,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   const [drawer, setDrawer] = useState(false);
-  const items = NAV.filter((n) => !n.auth || user);
+  const items = NAV.filter(
+    (n) => (!n.auth || user) && (!n.roles || (user?.role && n.roles.includes(user.role))),
+  );
   const navClass =
     'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
