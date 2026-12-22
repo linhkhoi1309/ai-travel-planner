@@ -65,7 +65,9 @@ function scriptedModel() {
   let phaseACalls = 0;
   return new FakeModelClient(() => (req: ModelRequest): ModelTurn => {
     if (req.system.includes('Phase A')) {
-      return withUsage(phaseACalls++ === 0 ? toolCall('get_profile') : final(PROPOSAL));
+      return withUsage(
+        phaseACalls++ === 0 ? toolCall('get_profile', { member: 'all' }) : final(PROPOSAL),
+      );
     }
     return withUsage(final(ANSWER));
   });
