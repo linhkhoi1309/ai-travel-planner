@@ -230,6 +230,22 @@ describe('agent-files', () => {
     expect(ci).toMatch(/types:\s*\[[^\]]*ready_for_review[^\]]*\]/);
     expect(ci).toContain('!github.event.pull_request.draft');
   });
+
+  it('EVAL_ENABLED=false skips the eval on pull requests only, and says so in the run', () => {
+    const ci = readFileSync(
+      fileURLToPath(new URL('../.github/workflows/ci.yml', import.meta.url)),
+      'utf8',
+    );
+    const evalIf = /\n {2}eval:\n {4}if: >-\n([\s\S]*?)\n {4}needs:/.exec(ci)?.[1] ?? '';
+    // The switch sits inside the pull-request clause; tags and manual runs stay outside it.
+    const prClause = /\(github\.event_name == 'pull_request'[^()]*\)/.exec(evalIf)?.[0] ?? '';
+    expect(prClause).toContain("vars.EVAL_ENABLED != 'false'");
+    expect(evalIf).toContain("github.event_name == 'workflow_dispatch' ||");
+    expect(evalIf).toContain("startsWith(github.ref, 'refs/tags/') ||");
+    expect(evalIf.replace(prClause, '')).not.toContain('EVAL_ENABLED');
+    // Visible on the pull request: a warning annotation and a line in the job summary.
+    expect(ci).toMatch(/if: \$\{\{ vars\.EVAL_ENABLED == 'false' \}\}[\s\S]*?::warning/);
+  });
 });
 
 interface Json {
