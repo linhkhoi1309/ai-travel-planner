@@ -147,6 +147,11 @@ const MIGRATIONS: string[] = [
    ALTER TABLE drafts ADD COLUMN mode TEXT NOT NULL DEFAULT 'agent' CHECK (mode IN ('agent', 'manual'));
    ALTER TABLE drafts ADD COLUMN edits INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE drafts ADD COLUMN violations_blocked INTEGER NOT NULL DEFAULT 0;`,
+  `-- PA#5 part 7: members edit a saved plan together. Each edit names the
+   -- version it started from (If-Match); the write is conditional on it.
+   ALTER TABLE plans ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE plans ADD COLUMN updated_at TEXT;
+   ALTER TABLE plans ADD COLUMN updated_by INTEGER REFERENCES users(id);`,
 ];
 
 export type Db = DatabaseSync;
