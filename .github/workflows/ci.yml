@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # ready_for_review: a draft skips the eval (job `eval`), so marking it
+  # ready must start a run that has it.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     tags: ['*']
@@ -105,22 +108,35 @@ jobs:
         # new run, so a skip decided against its parent would reach main unscored.
         run: node scripts/agent-files.mjs --base origin/main
 
+      # The switch, a repository variable: `gh variable set EVAL_ENABLED --body false`
+      # skips the eval on pull requests to save model credit; tags and manual
+      # runs still run it. Said on the pull request, so a skip is never read as a pass.
+      - name: Eval switched off
+        if: ${{ vars.EVAL_ENABLED == 'false' }}
+        run: |
+          echo "::warning title=Eval switched off::EVAL_ENABLED=false, so this pull request is not scored by the eval. Turn it on (gh variable set EVAL_ENABLED --body true) or run CI by hand before merging an agent change."
+          echo "**Eval switched off** (EVAL_ENABLED=false): this pull request is not scored." >> "$GITHUB_STEP_SUMMARY"
+
   # The eval gate (PA#4 criterion 1). The agent plans the dev requests here,
   # with the real model, and eval.mjs scores what this job produced, never a
   # plans.jsonl from the repository. Any exit code but 0 fails the job; this
   # job is a required check on main.
   #
-  # It runs on tags and manual runs, and on a pull request that changes what
-  # the agent uses (job `changes`); a skipped job counts as passed for the
-  # required check, so a screens-only pull request can still merge. Not again
-  # on a push to main: main is strict, so every merge was already decided on a
-  # branch up to date with main. `checks` still runs on main.
+  # It runs on tags and manual runs, and on a pull request that is not a draft
+  # and changes what the agent uses (job `changes`). A draft cannot merge, so
+  # work in progress spends nothing until it is marked ready. The repository
+  # variable EVAL_ENABLED=false skips it on every pull request (job `changes`
+  # says so); tags and manual runs always run it. A skipped job counts as
+  # passed for the required check, so a screens-only pull request can still
+  # merge. Not again on a push to main: main is strict, so every merge was
+  # already decided on a branch up to date with main. `checks` still runs on
+  # main.
   eval:
     if: >-
       ${{ !cancelled() && needs.checks.result == 'success' && (
         github.event_name == 'workflow_dispatch' ||
         startsWith(github.ref, 'refs/tags/') ||
-        (github.event_name == 'pull_request' && needs.changes.outputs.run != 'false')
+        (github.event_name == 'pull_request' && !github.event.pull_request.draft && vars.EVAL_ENABLED != 'false' && needs.changes.outputs.run != 'false')
       ) }}
     needs: [checks, changes]
     runs-on: ubuntu-latest

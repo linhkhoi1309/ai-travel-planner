@@ -106,6 +106,8 @@ describe('agent-files', () => {
       git('init', '-q');
       mkdirSync(join(dir, 'data'));
       writeFileSync(join(dir, 'data/menu_items.json'), '[]\n');
+      writeFileSync(join(dir, 'package.json'), JSON.stringify(PKG, null, 2));
+      writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(LOCK, null, 2));
       git('add', '.');
       git('commit', '-q', '-m', 'base');
       git('tag', 'base');
@@ -146,5 +148,149 @@ describe('agent-files', () => {
       const out = decideIn(repoWith((d) => writeFileSync(join(d, 'notes.md'), 'hi\n')));
       expect(out).toEqual({ run: false, reasons: [] });
     });
+
+    // Package files count only where they touch a package the agent command
+    // loads: what its code imports, tsx (which runs it), and their dependencies.
+    const editJson = (dir: string, file: string, edit: (j: Json) => void) => {
+      const j = JSON.parse(readFileSync(join(dir, file), 'utf8')) as Json;
+      edit(j);
+      writeFileSync(join(dir, file), JSON.stringify(j, null, 2));
+    };
+    const bump = (lock: Json, path: string, version: string) => {
+      lock.packages[path] = { ...lock.packages[path], version, integrity: `sha512-${version}` };
+    };
+
+    it('skips the eval when only a front-end package is added or bumped', () => {
+      const out = decideIn(
+        repoWith((d) => {
+          editJson(d, 'package.json', (p) => {
+            p.dependencies!.react = '^19.4.0';
+            p.dependencies!.leaflet = '^1.9.4';
+          });
+          editJson(d, 'package-lock.json', (l) => {
+            bump(l, 'node_modules/react', '19.4.0');
+            l.packages['node_modules/leaflet'] = { version: '1.9.4', integrity: 'sha512-l' };
+          });
+        }),
+      );
+      expect(out).toEqual({ run: false, reasons: [] });
+    });
+
+    it("runs the eval when a dependency of the agent's SDK changes, even a nested one", () => {
+      const out = decideIn(
+        repoWith((d) =>
+          editJson(d, 'package-lock.json', (l) =>
+            bump(l, 'node_modules/@anthropic-ai/sdk/node_modules/json-schema-to-ts', '3.2.0'),
+          ),
+        ),
+      );
+      expect(out).toEqual({ run: true, reasons: ['package-lock.json'] });
+    });
+
+    it('runs the eval when zod or tsx changes', () => {
+      const out = decideIn(
+        repoWith((d) => {
+          editJson(d, 'package.json', (p) => (p.dependencies!.zod = '^4.2.0'));
+          editJson(d, 'package-lock.json', (l) => {
+            bump(l, 'node_modules/zod', '4.2.0');
+            bump(l, 'node_modules/esbuild', '0.26.0'); // tsx's dependency
+          });
+        }),
+      );
+      expect(out).toEqual({ run: true, reasons: ['package-lock.json', 'package.json'] });
+    });
+
+    it('runs the eval when package.json changes outside the dependency lists', () => {
+      const out = decideIn(
+        repoWith((d) =>
+          editJson(d, 'package.json', (p) => (p.scripts!.agent = 'node --import tsx other.ts')),
+        ),
+      );
+      expect(out).toEqual({ run: true, reasons: ['package.json'] });
+    });
+
+    it('runs the eval when a package file cannot be read', () => {
+      const out = decideIn(repoWith((d) => writeFileSync(join(d, 'package-lock.json'), '{')));
+      expect(out).toEqual({ run: true, reasons: ['package-lock.json'] });
+    });
+  });
+
+  it("lists the agent's packages: its imports, tsx, and nothing of the screens", () => {
+    const packages = run('--packages').trim().split('\n');
+    expect(packages).toEqual(expect.arrayContaining(['@anthropic-ai/sdk', 'zod', 'tsx']));
+    expect(packages).not.toContain('react');
+    expect(packages).not.toContain('express');
+  });
+
+  it('skips the eval on a draft pull request, and runs it when marked ready', () => {
+    const ci = readFileSync(
+      fileURLToPath(new URL('../.github/workflows/ci.yml', import.meta.url)),
+      'utf8',
+    );
+    expect(ci).toMatch(/types:\s*\[[^\]]*ready_for_review[^\]]*\]/);
+    expect(ci).toContain('!github.event.pull_request.draft');
+  });
+
+  it('EVAL_ENABLED=false skips the eval on pull requests only, and says so in the run', () => {
+    const ci = readFileSync(
+      fileURLToPath(new URL('../.github/workflows/ci.yml', import.meta.url)),
+      'utf8',
+    );
+    const evalIf = /\n {2}eval:\n {4}if: >-\n([\s\S]*?)\n {4}needs:/.exec(ci)?.[1] ?? '';
+    // The switch sits inside the pull-request clause; tags and manual runs stay outside it.
+    const prClause = /\(github\.event_name == 'pull_request'[^()]*\)/.exec(evalIf)?.[0] ?? '';
+    expect(prClause).toContain("vars.EVAL_ENABLED != 'false'");
+    expect(evalIf).toContain("github.event_name == 'workflow_dispatch' ||");
+    expect(evalIf).toContain("startsWith(github.ref, 'refs/tags/') ||");
+    expect(evalIf.replace(prClause, '')).not.toContain('EVAL_ENABLED');
+    // Visible on the pull request: a warning annotation and a line in the job summary.
+    expect(ci).toMatch(/if: \$\{\{ vars\.EVAL_ENABLED == 'false' \}\}[\s\S]*?::warning/);
   });
 });
+
+interface Json {
+  scripts?: Record<string, string>;
+  dependencies?: Record<string, string>;
+  packages: Record<string, Record<string, unknown>>;
+}
+
+// A small package.json and lockfile in the shape npm writes (lockfile v3).
+const PKG = {
+  name: 'scratch',
+  type: 'module',
+  scripts: { agent: 'node --import tsx src/cli/agent.ts' },
+  dependencies: { '@anthropic-ai/sdk': '^1.17.0', react: '^19.3.1', zod: '^4.1.0' },
+  devDependencies: { tsx: '^4.23.0' },
+};
+const LOCK = {
+  name: 'scratch',
+  lockfileVersion: 3,
+  requires: true,
+  packages: {
+    '': { name: 'scratch', dependencies: PKG.dependencies, devDependencies: PKG.devDependencies },
+    'node_modules/@anthropic-ai/sdk': {
+      version: '1.17.0',
+      integrity: 'sha512-a',
+      dependencies: { 'json-schema-to-ts': '^3.1.0' },
+      peerDependencies: { zod: '^4' },
+    },
+    'node_modules/@anthropic-ai/sdk/node_modules/json-schema-to-ts': {
+      version: '3.1.0',
+      integrity: 'sha512-j',
+    },
+    'node_modules/react': { version: '19.3.1', integrity: 'sha512-r' },
+    'node_modules/zod': { version: '4.1.0', integrity: 'sha512-z' },
+    'node_modules/tsx': {
+      version: '4.23.0',
+      integrity: 'sha512-t',
+      dev: true,
+      dependencies: { esbuild: '~0.25.0' },
+    },
+    'node_modules/esbuild': {
+      version: '0.25.0',
+      integrity: 'sha512-e',
+      dev: true,
+      optionalDependencies: { '@esbuild/linux-x64': '0.25.0' },
+    },
+  },
+};
