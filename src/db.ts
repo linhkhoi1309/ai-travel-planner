@@ -104,6 +104,44 @@ const MIGRATIONS: string[] = [
      UNIQUE (user_id, place_id)
    );
    CREATE INDEX reviews_place ON reviews (place_id);`,
+  `-- PA#5 criterion 3: log lines, spans of agent runs, and the alert history
+   -- (src/obs). No names or emails: ids and counts only.
+   CREATE TABLE logs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     time TEXT NOT NULL,
+     level TEXT NOT NULL,
+     event TEXT NOT NULL,
+     request_id TEXT,
+     run_id TEXT,
+     user_id INTEGER,
+     fields TEXT NOT NULL DEFAULT '{}'
+   );
+   CREATE INDEX logs_time ON logs (time);
+   CREATE INDEX logs_run ON logs (run_id);
+   CREATE INDEX logs_request ON logs (request_id);
+   CREATE TABLE spans (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     run_id TEXT NOT NULL,
+     span_id TEXT NOT NULL UNIQUE,
+     parent_id TEXT,
+     kind TEXT NOT NULL CHECK (kind IN ('run', 'model', 'tool', 'repair', 'validator', 'save')),
+     name TEXT NOT NULL,
+     started_at TEXT NOT NULL,
+     ended_at TEXT NOT NULL,
+     ms INTEGER NOT NULL,
+     ok INTEGER NOT NULL,
+     attrs TEXT NOT NULL DEFAULT '{}'
+   );
+   CREATE INDEX spans_run ON spans (run_id);
+   CREATE INDEX spans_kind_end ON spans (kind, ended_at);
+   CREATE TABLE alerts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     rule TEXT NOT NULL,
+     fired_at TEXT NOT NULL,
+     resolved_at TEXT,
+     detail TEXT NOT NULL,
+     notified INTEGER NOT NULL DEFAULT 0
+   );`,
 ];
 
 export type Db = DatabaseSync;
