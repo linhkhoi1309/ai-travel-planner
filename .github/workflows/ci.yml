@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # ready_for_review: a draft skips the eval (job `eval`), so marking it
+  # ready must start a run that has it.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     tags: ['*']
@@ -110,9 +113,11 @@ jobs:
   # plans.jsonl from the repository. Any exit code but 0 fails the job; this
   # job is a required check on main.
   #
-  # It runs on tags and manual runs, and on a pull request that changes what
-  # the agent uses (job `changes`); a skipped job counts as passed for the
-  # required check, so a screens-only pull request can still merge. Not again
+  # It runs on tags and manual runs, and on a pull request that is not a draft
+  # and changes what the agent uses (job `changes`). A draft cannot merge, so
+  # work in progress spends nothing until it is marked ready. A skipped job
+  # counts as passed for the required check, so a screens-only pull request
+  # can still merge. Not again
   # on a push to main: main is strict, so every merge was already decided on a
   # branch up to date with main. `checks` still runs on main.
   eval:
@@ -120,7 +125,7 @@ jobs:
       ${{ !cancelled() && needs.checks.result == 'success' && (
         github.event_name == 'workflow_dispatch' ||
         startsWith(github.ref, 'refs/tags/') ||
-        (github.event_name == 'pull_request' && needs.changes.outputs.run != 'false')
+        (github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.run != 'false')
       ) }}
     needs: [checks, changes]
     runs-on: ubuntu-latest
