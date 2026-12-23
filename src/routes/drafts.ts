@@ -782,6 +782,52 @@ export function draftsRouter(deps: DraftsDeps): Router {
     res.status(201).json({ planId, groupId: row.group_id });
   });
 
+  interface PlanRow {
+    id: number;
+    group_id: number;
+    mode: 'agent' | 'manual' | null;
+    status: string;
+    schedule: string;
+    cost: string;
+    saved_at: string;
+    saved_by: number;
+    saved_by_name: string;
+    version: number;
+    updated_at: string | null;
+    updated_by: number | null;
+    updated_by_name: string | null;
+  }
+
+  const PLAN_SELECT = `
+    SELECT p.id, p.group_id, p.status, p.schedule, p.cost, p.saved_at, p.saved_by,
+           u.name AS saved_by_name, d.mode, p.version, p.updated_at, p.updated_by,
+           e.name AS updated_by_name
+    FROM plans p LEFT JOIN users u ON u.id = p.saved_by LEFT JOIN drafts d ON d.id = p.draft_id
+      LEFT JOIN users e ON e.id = p.updated_by`;
+
+  /** A saved plan as members see it; `version` is what an edit must send in If-Match. */
+  const planView = (p: PlanRow) => {
+    const schedule = JSON.parse(p.schedule) as Schedule;
+    const cost = JSON.parse(p.cost) as ReturnType<typeof costView>;
+    return {
+      planId: p.id,
+      groupId: p.group_id,
+      mode: p.mode ?? 'agent',
+      status: p.status,
+      version: p.version,
+      savedAt: p.saved_at,
+      savedBy: { userId: p.saved_by, name: p.saved_by_name },
+      updatedAt: p.updated_at,
+      updatedBy: p.updated_by === null ? null : { userId: p.updated_by, name: p.updated_by_name },
+      schedule,
+      perPersonVnd: cost.perPersonVnd,
+      groupVnd: cost.groupVnd,
+      places: Object.fromEntries(
+        [...new Set(schedule.stops.map((s) => s.place_id))].map((id) => [id, placeSummary(id)]),
+      ),
+    };
+  };
+
   router.get('/v1/groups/:groupId/plans', auth, (req, res) => {
     const me = currentUser(res).id;
     const groupId = parsePositiveId(param(req.params.groupId));
@@ -790,41 +836,121 @@ export function draftsRouter(deps: DraftsDeps): Router {
       return;
     }
     const rows = db
+      .prepare(`${PLAN_SELECT} WHERE p.group_id = ? AND p.draft_id IS NOT NULL ORDER BY p.id`)
+      .all(groupId) as unknown as PlanRow[];
+    res.json({ plans: rows.map(planView) });
+  });
+
+  /** A saved plan of one of the caller's groups; anyone else gets the same 404 as for none. */
+  const visiblePlan = (raw: unknown, me: number): PlanRow | undefined => {
+    const id = parsePositiveId(param(raw));
+    if (id === null) return undefined;
+    const row = db.prepare(`${PLAN_SELECT} WHERE p.id = ? AND p.draft_id IS NOT NULL`).get(id) as
+      PlanRow | undefined;
+    return row && groups.visibleTo(row.group_id, me) ? row : undefined;
+  };
+  const planNotFound = (res: Response) =>
+    sendProblem(res, 'not-found', 'No plan with this id is visible to you.');
+
+  router.get('/v1/plans/:planId', auth, (req, res) => {
+    const row = visiblePlan(req.params.planId, currentUser(res).id);
+    if (!row) {
+      planNotFound(res);
+      return;
+    }
+    res.set('ETag', `"${row.version}"`).json(planView(row));
+  });
+
+  const EditBody = z.object({ schedule: ScheduleSchema }).strict();
+
+  /**
+   * Editing together (part 7): an edit names the version it started from in
+   * If-Match. A stale version answers 409 with the plan as it is now, so no
+   * change is overwritten unseen; the write itself is conditional on the
+   * version, so two edits racing on one version cannot both win. Every edit
+   * runs the validator with the caps as they are now.
+   */
+  router.patch('/v1/plans/:planId', auth, json, async (req, res) => {
+    const me = currentUser(res).id;
+    const row = visiblePlan(req.params.planId, me);
+    if (!row) {
+      planNotFound(res);
+      return;
+    }
+    const match = /^(?:W\/)?"?(\d+)"?$/.exec(req.get('If-Match')?.trim() ?? '');
+    if (!match) {
+      sendProblem(
+        res,
+        'precondition-required',
+        'Send If-Match with the version you edited (the ETag of GET /v1/plans/:id).',
+      );
+      return;
+    }
+    const base = Number(match[1]);
+    const parsed = EditBody.safeParse(req.body);
+    if (!parsed.success) {
+      sendProblem(res, 'validation', 'The schedule does not match the schema.', {
+        errors: zodFieldErrors(parsed.error),
+      });
+      return;
+    }
+    const conflict = (current: PlanRow) => {
+      log.info('plan.conflict', {
+        planId: current.id,
+        version: base,
+        current: current.version,
+        person: me,
+      });
+      sendProblem(res, 'plan-conflict', 'Someone changed this plan since you opened it.', {
+        current: planView(current),
+      });
+    };
+    if (base !== row.version) {
+      conflict(row);
+      return;
+    }
+    const ctx = await contextFor(row.group_id, me);
+    const { validation, cost } = check(parsed.data.schedule, ctx);
+    if (!validation.ok || !cost) {
+      log.info('plan.save_blocked', {
+        mode: 'saved',
+        planId: row.id,
+        violations: validation.violations.length,
+        rules: [...new Set(validation.violations.map((v) => v.rule))],
+      });
+      sendProblem(res, 'plan-invalid', 'The edit breaks the rules below; the plan is unchanged.', {
+        violations: validation.violations,
+      });
+      return;
+    }
+    const { changes } = db
       .prepare(
-        `SELECT p.id, p.status, p.schedule, p.cost, p.saved_at, p.saved_by, u.name AS saved_by_name,
-                d.mode
-         FROM plans p LEFT JOIN users u ON u.id = p.saved_by LEFT JOIN drafts d ON d.id = p.draft_id
-         WHERE p.group_id = ? AND p.draft_id IS NOT NULL ORDER BY p.id`,
+        `UPDATE plans SET schedule = ?, cost = ?, cost_per_member = ?, status = 'saved',
+           version = version + 1, updated_at = ?, updated_by = ?
+         WHERE id = ? AND version = ?`,
       )
-      .all(groupId) as {
-      id: number;
-      mode: 'agent' | 'manual' | null;
-      status: string;
-      schedule: string;
-      cost: string;
-      saved_at: string;
-      saved_by: number;
-      saved_by_name: string;
-    }[];
-    res.json({
-      plans: rows.map((p) => {
-        const schedule = JSON.parse(p.schedule) as Schedule;
-        const cost = JSON.parse(p.cost) as ReturnType<typeof costView>;
-        return {
-          planId: p.id,
-          mode: p.mode ?? 'agent',
-          status: p.status,
-          savedAt: p.saved_at,
-          savedBy: { userId: p.saved_by, name: p.saved_by_name },
-          schedule,
-          perPersonVnd: cost.perPersonVnd,
-          groupVnd: cost.groupVnd,
-          places: Object.fromEntries(
-            [...new Set(schedule.stops.map((s) => s.place_id))].map((id) => [id, placeSummary(id)]),
-          ),
-        };
-      }),
+      .run(
+        JSON.stringify(parsed.data.schedule),
+        JSON.stringify(costView(cost, ctx)),
+        JSON.stringify(Object.fromEntries(ctx.members.map((m) => [m.userId, cost.perPersonVnd]))),
+        now().toISOString(),
+        me,
+        row.id,
+        base,
+      );
+    const after = visiblePlan(String(row.id), me)!;
+    if (changes === 0) {
+      conflict(after);
+      return;
+    }
+    log.info('plan.edit', {
+      mode: 'saved',
+      planId: row.id,
+      version: after.version,
+      person: me,
+      stops: parsed.data.schedule.stops.length,
     });
+    res.set('ETag', `"${after.version}"`).json(planView(after));
   });
 
   /** The caller's own drafts in a group, newest first (to come back to one). */

@@ -8,6 +8,8 @@ export interface Problem {
   detail: string;
   errors?: { pointer: string; detail: string }[];
   violations?: Violation[];
+  /** 409 plan-conflict: the plan as it is now. */
+  current?: SavedPlan;
 }
 
 export class ApiError extends Error {
@@ -19,11 +21,16 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const res = await fetch(path, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 204) return undefined as T;
@@ -37,6 +44,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
       detail: p.detail ?? `HTTP ${res.status}`,
       errors: p.errors,
       violations: p.violations,
+      current: p.current,
     });
   }
   return data as T;
@@ -197,7 +205,12 @@ export interface Draft {
 
 export interface SavedPlan {
   planId: number;
+  groupId?: number;
   mode?: 'agent' | 'manual';
+  /** Sent back in If-Match when editing together. */
+  version?: number;
+  updatedAt?: string | null;
+  updatedBy?: { userId: number; name: string } | null;
   status: string;
   savedAt: string;
   savedBy: { userId: number; name: string };

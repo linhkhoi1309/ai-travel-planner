@@ -34,6 +34,7 @@ const OpsRun = lazy(() => ops().then((m) => ({ default: m.OpsRun })));
 const OpsAlerts = lazy(() => ops().then((m) => ({ default: m.OpsAlerts })));
 const OpsLogs = lazy(() => ops().then((m) => ({ default: m.OpsLogs })));
 const OpsPlans = lazy(() => ops().then((m) => ({ default: m.OpsPlans })));
+const PlanPage = lazy(() => import('./pages/Plan').then((m) => ({ default: m.PlanPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 
 export { useMe };
@@ -75,6 +76,7 @@ export function App() {
   else if ((m = match('/groups/:id', path))) page = needUser(<GroupPage id={Number(m.id)} />);
   else if ((m = match('/join/:token', path))) page = needUser(<JoinPage token={m.token!} />);
   else if ((m = match('/drafts/:id', path))) page = needUser(<DraftPage id={m.id!} />);
+  else if ((m = match('/plans/:id', path))) page = needUser(<PlanPage id={Number(m.id)} />);
   else if (match('/ops', path)) page = needOps(<OpsDashboard />);
   else if (match('/ops/runs', path)) page = needOps(<OpsRuns />);
   else if ((m = match('/ops/runs/:id', path))) page = needOps(<OpsRun runId={m.id!} />);

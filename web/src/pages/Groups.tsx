@@ -463,10 +463,17 @@ export function GroupPage({ id }: { id: number }) {
                 <Card key={p.planId}>
                   <CardHeader
                     title={`Plan #${p.planId}`}
-                    description={`Saved by ${p.savedBy.name} · ${new Date(p.savedAt).toLocaleString('en-GB')}`}
+                    description={
+                      p.updatedBy && p.updatedAt
+                        ? `Saved by ${p.savedBy.name} · last changed by ${p.updatedBy.name}, ${new Date(p.updatedAt).toLocaleString('en-GB')}`
+                        : `Saved by ${p.savedBy.name} · ${new Date(p.savedAt).toLocaleString('en-GB')}`
+                    }
                     action={
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="primary">{vnd(p.perPersonVnd)} per person</Badge>
+                        <Link to={`/plans/${p.planId}`} className={buttonClass('outline', 'sm')}>
+                          Open and edit
+                        </Link>
                         {p.status !== 'saved' && <Badge tone="destructive">{p.status}</Badge>}
                       </div>
                     }

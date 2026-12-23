@@ -27,6 +27,8 @@ export const PROBLEMS = {
   'no-schedule': { status: 409, title: 'No schedule' },
   'agent-busy': { status: 409, title: 'Agent busy' },
   'manual-draft': { status: 409, title: 'Manual draft' },
+  'plan-conflict': { status: 409, title: 'Plan changed since you opened it' },
+  'precondition-required': { status: 428, title: 'If-Match required' },
   'plan-invalid': { status: 422, title: 'Plan breaks the rules' },
   'too-many-requests': { status: 429, title: 'Too many requests' },
   forbidden: { status: 403, title: 'Not allowed for your role' },

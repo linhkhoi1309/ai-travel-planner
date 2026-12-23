@@ -554,6 +554,14 @@ Kept: a manual draft is a draft row with `mode = 'manual'` and no proposal, so i
 Changed: ordering is native drag and drop plus up and down buttons on each stop, not `@dnd-kit` as the plan said: the buttons work by keyboard and on a phone, where HTML drag and drop does not, and there is no new dependency to approve. Moving a stop moves its place and items; the time slots stay in order, so the person sets the times after.
 Rejected: a separate `manual_plans` table and save route (a second validator path that could drift from the agent's).
 
+## 2026-12-23 — editing a saved plan together (Khoi, PA#5 task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: editing together (brief part 7): members edit a saved plan, nobody overwrites a change they have not seen, and every edit is checked like Save (plan trap 8).
+Kept: optimistic concurrency with a `version` per plan, `If-Match` on `PATCH /v1/plans/:id`, and a 409 that carries the current plan, so the screen can show theirs next to yours without a second request. The `UPDATE` is conditional on the version (`WHERE id = ? AND version = ?`), so the race test (two edits of version 1 sent at once) has exactly one winner and the loser gets the winner's schedule; it then re-applies on version 2. Every edit goes through the same `check` as Save. Tests were committed red first (`6e8fce0`).
+Changed: polling every 5 seconds, not SSE, as the plan allowed; an edit without If-Match is refused (428) rather than treated as "latest wins", which would have been the silent overwrite the part exists to prevent.
+Rejected: merging both edits automatically (two people moving the same stop has no right answer; the person chooses, and the validator checks what they chose).
+
 ## 2026-12-23 — Bao's review of #64, 12 points (Khoi, PA#5 tasks 1.2, 2.1)
 
 Tool: Claude Code (Claude Opus 5.5).

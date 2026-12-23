@@ -110,14 +110,14 @@ export function ScheduleTable({
 const AGENT_STEPS = ['Confirm places', 'Review schedule', 'Save for the group'];
 const MANUAL_STEPS = ['Add places', 'Order and check', 'Save for the group'];
 
-const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-const toHhmm = (min: number) => {
+export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const toHhmm = (min: number) => {
   const m = Math.max(0, Math.min(23 * 60 + 59, min));
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
 /** Search the checked places and add one as the next stop (manual mode, and edits in either mode). */
-function AddStop({
+export function AddStop({
   onAdd,
   busy,
 }: {
