@@ -1,15 +1,22 @@
 // The plan wizard: candidates → pin / remove / confirm (confirmation 1) →
 // schedule with spending per person, hand edits → Save (confirmation 2).
-// Everything here is the owner's private draft until Save.
+// A manual draft (brief part 6) skips the candidates: the person adds places,
+// orders them (drag, or the arrow buttons), sets times and items, and saves
+// through the same validator. Everything is the owner's private draft until Save.
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   Check,
   CheckCircle2,
   Clock,
+  GripVertical,
   Lock,
   Pin,
+  Plus,
+  Search,
   Share2,
   Sun,
   Trash2,
@@ -17,7 +24,16 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, ApiError, vnd, type Draft, type Place, type Stop, type Violation } from '../api';
+import {
+  api,
+  ApiError,
+  vnd,
+  type Draft,
+  type MenuItem,
+  type Place,
+  type Stop,
+  type Violation,
+} from '../api';
 import { Link } from '../components/Link';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
@@ -91,8 +107,100 @@ export function ScheduleTable({
   );
 }
 
-function Stepper({ step }: { step: 1 | 2 | 3 }) {
-  const steps = ['Confirm places', 'Review schedule', 'Save for the group'];
+const AGENT_STEPS = ['Confirm places', 'Review schedule', 'Save for the group'];
+const MANUAL_STEPS = ['Add places', 'Order and check', 'Save for the group'];
+
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const toHhmm = (min: number) => {
+  const m = Math.max(0, Math.min(23 * 60 + 59, min));
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+/** Search the checked places and add one as the next stop (manual mode, and edits in either mode). */
+function AddStop({
+  onAdd,
+  busy,
+}: {
+  onAdd: (place: Place, menu: MenuItem[]) => void;
+  busy: boolean;
+}) {
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<Place[] | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const search = async () => {
+    setError(null);
+    try {
+      const r = await api<{ places: Place[] }>(
+        'GET',
+        `/v1/places?q=${encodeURIComponent(q.trim())}`,
+      );
+      setResults(r.places.slice(0, 8));
+    } catch (e) {
+      setError(e as ApiError);
+    }
+  };
+  const pick = async (placeId: string) => {
+    try {
+      const r = await api<{ place: Place; menu: MenuItem[] }>(
+        'GET',
+        `/v1/places/${encodeURIComponent(placeId)}`,
+      );
+      onAdd(r.place, r.menu);
+      setResults(null);
+      setQ('');
+    } catch (e) {
+      setError(e as ApiError);
+    }
+  };
+  return (
+    <div className="grid gap-2 rounded-lg border border-dashed p-3">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search();
+        }}
+      >
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Find a place: name, dish, district…"
+          aria-label="Find a place to add"
+          className="h-9"
+        />
+        <Button type="submit" variant="secondary" size="sm" disabled={busy}>
+          <Search className="size-4" aria-hidden /> Find
+        </Button>
+      </form>
+      <ErrorBox error={error} />
+      {results && results.length === 0 && (
+        <p className="text-sm text-muted-foreground">No place matches.</p>
+      )}
+      {results && results.length > 0 && (
+        <ul className="grid gap-1">
+          {results.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void pick(p.id)}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-50"
+              >
+                <Plus className="size-4 shrink-0 text-primary" aria-hidden />
+                <span className="flex-1 truncate font-medium">{p.name}</span>
+                <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                  {p.category_vi ?? p.category} · {p.district} · ~{p.typical_duration_min} min
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Stepper({ step, steps }: { step: 1 | 2 | 3; steps: string[] }) {
   return (
     <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Progress">
       {steps.map((label, i) => {
@@ -132,6 +240,7 @@ export function DraftPage({ id }: { id: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [saveViolations, setSaveViolations] = useState<Violation[] | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
 
   const show = useCallback((d: Draft) => {
     setDraft(d);
@@ -203,6 +312,41 @@ export function DraftPage({ id }: { id: string }) {
         : [...s.item_ids, itemId],
     });
   };
+  /** Moves a place (with its items) to another position; the time slots stay where they are. */
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= stops.length || from === to) return;
+    const content = stops.map((x) => ({ place_id: x.place_id, item_ids: x.item_ids }));
+    const [moved] = content.splice(from, 1);
+    content.splice(to, 0, moved!);
+    setStops(stops.map((slot, i) => ({ ...slot, ...content[i]! })));
+    setDirty(true);
+  };
+  /** A new last stop: 15 minutes after the previous one, for the place's usual time, its cheapest item. */
+  const addStop = (place: Place, menu: MenuItem[]) => {
+    const last = stops[stops.length - 1];
+    const start = last ? toMin(last.end) + 15 : toMin(draft.request.start);
+    const cheapest = [...menu].sort((a, b) => a.price_vnd - b.price_vnd)[0];
+    const next: Stop[] = [
+      ...stops,
+      {
+        date: last?.date ?? draft.request.date,
+        place_id: place.id,
+        start: toHhmm(start),
+        end: toHhmm(start + place.typical_duration_min),
+        item_ids: cheapest ? [cheapest.item_id] : [],
+      },
+    ];
+    setStops(next);
+    // Unsaved until the check accepts it: if the PATCH is refused, Save sends
+    // it again (and is refused too) instead of saving without the new stop.
+    setDirty(true);
+    // Checked at once, so the new place's menu and the rules show.
+    void run('Checking your changes…', async () =>
+      show(await api<Draft>('PATCH', `/v1/drafts/${id}`, { schedule: { stops: next } })),
+    );
+  };
+
+  const manual = draft.mode === 'manual';
   const step: 1 | 2 | 3 = draft.status !== 'built' ? 1 : dirty || !draft.validation?.ok ? 2 : 3;
 
   return (
@@ -215,12 +359,12 @@ export function DraftPage({ id }: { id: string }) {
       </Link>
       <div className="grid gap-3">
         <h1 className="text-2xl font-semibold sm:text-3xl">
-          Plan for {draft.request.date}
+          {manual ? 'Plan by hand' : 'Plan'} for {draft.request.date}
           <span className="ml-2 text-lg font-normal text-muted-foreground">
             {draft.request.start}–{draft.request.end}
           </span>
         </h1>
-        <Stepper step={step} />
+        <Stepper step={step} steps={manual ? MANUAL_STEPS : AGENT_STEPS} />
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Lock className="size-3.5" aria-hidden />
           Private draft: the other members see nothing until you press Save.
@@ -350,127 +494,174 @@ export function DraftPage({ id }: { id: string }) {
             )}
           </CardContent>
         </Card>
-      ) : (
+      ) : manual ? null : (
         <Alert tone="warning" title="No places proposed">
           The agent stopped before it could propose places. Start a new plan from the group page.
         </Alert>
       )}
 
-      {draft.status === 'confirmed' && !draft.schedule && (
+      {!manual && draft.status === 'confirmed' && !draft.schedule && (
         <Button className="w-fit" onClick={() => void rebuild()} loading={!!busy}>
           Try building the schedule again
         </Button>
       )}
 
-      {draft.status === 'built' && (
+      {(draft.status === 'built' || manual) && (
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <Card className="min-w-0">
             <CardHeader
-              title="2 · Review the schedule"
-              description="Change times, items or remove a stop; then check your changes."
+              title={manual ? 'Your schedule' : '2 · Review the schedule'}
+              description={
+                manual
+                  ? 'Add places, drag them (or use the arrows) into order, set the times and what each member buys, then check.'
+                  : 'Change times, items, the order, or add and remove a stop; then check your changes.'
+              }
             />
             <CardContent className="grid gap-4">
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>When</Th>
-                    <Th>Place</Th>
-                    <Th>Items (per member)</Th>
-                    <Th>
-                      <span className="sr-only">Actions</span>
-                    </Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stops.map((s, i) => {
-                    const p = draft.places[s.place_id];
-                    return (
-                      <tr key={i}>
-                        <Td className="min-w-40">
-                          <div className="grid gap-1.5">
-                            <Input
-                              type="date"
-                              value={s.date}
-                              onChange={(e) => setStop(i, { date: e.target.value })}
-                              aria-label={`Stop ${i + 1} date`}
-                              className="h-8"
-                            />
-                            <div className="flex items-center gap-1">
+              <AddStop onAdd={addStop} busy={!!busy} />
+              {stops.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No stop yet. Find a place above to add the first one.
+                </p>
+              ) : (
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>
+                        <span className="sr-only">Drag</span>
+                      </Th>
+                      <Th>When</Th>
+                      <Th>Place</Th>
+                      <Th>Items (per member)</Th>
+                      <Th>
+                        <span className="sr-only">Actions</span>
+                      </Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stops.map((s, i) => {
+                      const p = draft.places[s.place_id];
+                      return (
+                        <tr
+                          key={i}
+                          draggable
+                          onDragStart={() => setDragFrom(i)}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (dragFrom !== null) move(dragFrom, i);
+                            setDragFrom(null);
+                          }}
+                          onDragEnd={() => setDragFrom(null)}
+                          className={cn(dragFrom === i && 'opacity-50')}
+                        >
+                          <Td className="w-8 cursor-grab text-muted-foreground">
+                            <GripVertical className="size-4" aria-hidden />
+                          </Td>
+                          <Td className="min-w-40">
+                            <div className="grid gap-1.5">
                               <Input
-                                type="time"
-                                value={s.start}
-                                onChange={(e) => setStop(i, { start: e.target.value })}
-                                aria-label={`Stop ${i + 1} start`}
-                                className="h-8 px-2"
+                                type="date"
+                                value={s.date}
+                                onChange={(e) => setStop(i, { date: e.target.value })}
+                                aria-label={`Stop ${i + 1} date`}
+                                className="h-8"
                               />
-                              <span className="text-muted-foreground">–</span>
-                              <Input
-                                type="time"
-                                value={s.end}
-                                onChange={(e) => setStop(i, { end: e.target.value })}
-                                aria-label={`Stop ${i + 1} end`}
-                                className="h-8 px-2"
-                              />
-                            </div>
-                          </div>
-                        </Td>
-                        <Td className="min-w-40">
-                          <p className="font-medium">{p?.name ?? s.place_id}</p>
-                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                            {p?.indoor_outdoor === 'outdoor' ? (
-                              <Sun className="size-3" aria-hidden />
-                            ) : (
-                              <Umbrella className="size-3" aria-hidden />
-                            )}
-                            {p?.indoor_outdoor}
-                            {p && (
-                              <>
-                                <Clock className="ml-1 size-3" aria-hidden />~
-                                {p.typical_duration_min} min
-                              </>
-                            )}
-                          </p>
-                        </Td>
-                        <Td className="min-w-48">
-                          <div className="grid gap-1">
-                            {(p?.menu ?? []).map((m) => (
-                              <label
-                                key={m.item_id}
-                                className="flex cursor-pointer items-center gap-2 text-sm"
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="size-4 accent-[var(--primary)]"
-                                  checked={s.item_ids.includes(m.item_id)}
-                                  onChange={() => toggleItem(i, m.item_id)}
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="time"
+                                  value={s.start}
+                                  onChange={(e) => setStop(i, { start: e.target.value })}
+                                  aria-label={`Stop ${i + 1} start`}
+                                  className="h-8 px-2"
                                 />
-                                <span className="flex-1">{m.name}</span>
-                                <span className="text-xs text-muted-foreground tabular-nums">
-                                  {vnd(m.price_vnd)}
-                                </span>
-                              </label>
-                            ))}
-                          </div>
-                        </Td>
-                        <Td>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Remove stop ${i + 1}`}
-                            onClick={() => {
-                              setStops(stops.filter((_, j) => j !== i));
-                              setDirty(true);
-                            }}
-                          >
-                            <Trash2 className="size-4 text-muted-foreground" />
-                          </Button>
-                        </Td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-              {dirty && (
+                                <span className="text-muted-foreground">–</span>
+                                <Input
+                                  type="time"
+                                  value={s.end}
+                                  onChange={(e) => setStop(i, { end: e.target.value })}
+                                  aria-label={`Stop ${i + 1} end`}
+                                  className="h-8 px-2"
+                                />
+                              </div>
+                            </div>
+                          </Td>
+                          <Td className="min-w-40">
+                            <p className="font-medium">{p?.name ?? s.place_id}</p>
+                            <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                              {p?.indoor_outdoor === 'outdoor' ? (
+                                <Sun className="size-3" aria-hidden />
+                              ) : (
+                                <Umbrella className="size-3" aria-hidden />
+                              )}
+                              {p?.indoor_outdoor}
+                              {p && (
+                                <>
+                                  <Clock className="ml-1 size-3" aria-hidden />~
+                                  {p.typical_duration_min} min
+                                </>
+                              )}
+                            </p>
+                          </Td>
+                          <Td className="min-w-48">
+                            <div className="grid gap-1">
+                              {(p?.menu ?? []).map((m) => (
+                                <label
+                                  key={m.item_id}
+                                  className="flex cursor-pointer items-center gap-2 text-sm"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="size-4 accent-[var(--primary)]"
+                                    checked={s.item_ids.includes(m.item_id)}
+                                    onChange={() => toggleItem(i, m.item_id)}
+                                  />
+                                  <span className="flex-1">{m.name}</span>
+                                  <span className="text-xs text-muted-foreground tabular-nums">
+                                    {vnd(m.price_vnd)}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </Td>
+                          <Td className="whitespace-nowrap">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Move stop ${i + 1} up`}
+                              disabled={i === 0}
+                              onClick={() => move(i, i - 1)}
+                            >
+                              <ArrowUp className="size-4 text-muted-foreground" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Move stop ${i + 1} down`}
+                              disabled={i === stops.length - 1}
+                              onClick={() => move(i, i + 1)}
+                            >
+                              <ArrowDown className="size-4 text-muted-foreground" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Remove stop ${i + 1}`}
+                              onClick={() => {
+                                setStops(stops.filter((_, j) => j !== i));
+                                setDirty(true);
+                              }}
+                            >
+                              <Trash2 className="size-4 text-muted-foreground" />
+                            </Button>
+                          </Td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </Table>
+              )}
+              {dirty && stops.length > 0 && (
                 <div className="flex flex-wrap items-center justify-end gap-3">
                   <span className="text-sm text-warning">You have unchecked changes.</span>
                   <Button variant="outline" onClick={() => void saveEdits()} loading={!!busy}>

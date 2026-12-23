@@ -166,6 +166,8 @@ export interface Violation {
 export interface Draft {
   id: string;
   groupId: number;
+  /** Built by the agent, or by hand (manual mode, brief part 6). */
+  mode: 'agent' | 'manual';
   status: 'proposed' | 'confirmed' | 'built';
   request: { date: string; start: string; end: string; note?: string };
   proposal: {
@@ -195,6 +197,7 @@ export interface Draft {
 
 export interface SavedPlan {
   planId: number;
+  mode?: 'agent' | 'manual';
   status: string;
   savedAt: string;
   savedBy: { userId: number; name: string };

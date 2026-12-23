@@ -546,6 +546,14 @@ Kept: our own, in SQLite (`src/obs/`), as the plan chose over Grafana Cloud. Spa
 Changed: (1) the first test script called `get_profile` with no `member`, so the tool answered a schema error; fixed in its own test commit (`b005141`) with the assertions unchanged. (2) The first field filter blocked any key containing "token" or "key", which would have dropped `inputTokens` and `outputTokens` from every model span; it now matches whole words of the key. (3) The `http.request` line is written from the response's `finish` listener, which runs outside the request's AsyncLocalStorage context, so it would have had no request id; the listener now re-enters the context it captured.
 Rejected: a second counter for metrics (two numbers that could disagree); storing prompts in spans (they stay in the run-log file); replacing `console.*` in the two CLI commands, whose output is for the person running them, not the service's logs.
 
+## 2026-12-23 — manual mode and plan events in both modes (Khoi, PA#5 task 2.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: manual mode (brief part 6) going through the same validator as the agent, and the `plan.*` events criterion 4 times both modes with.
+Kept: a manual draft is a draft row with `mode = 'manual'` and no proposal, so it reuses the agent draft's owner-only 404s, `PATCH` and Save, and therefore the same validator, with no second path to keep in step (plan trap 8). `plan.opened` is logged when the request is sent in both modes (for the agent, before the first model call), so the agent's wait counts against it. Edits and saves blocked are counted on the draft and logged with `plan.saved`; `/ops/plans` lists each plan from opened to saved. Tests were committed red first (`78cdda3`).
+Changed: ordering is native drag and drop plus up and down buttons on each stop, not `@dnd-kit` as the plan said: the buttons work by keyboard and on a phone, where HTML drag and drop does not, and there is no new dependency to approve. Moving a stop moves its place and items; the time slots stay in order, so the person sets the times after.
+Rejected: a separate `manual_plans` table and save route (a second validator path that could drift from the agent's).
+
 ## 2026-12-23 — Bao's review of #64, 12 points (Khoi, PA#5 tasks 1.2, 2.1)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -553,3 +561,11 @@ Asked for: fix the 12 points of Bao's review of the observability PR at `ad6131d
 Kept: all 12, one test each, committed red first (`06d8886`). Tracing never fails a request (`recordSpan` catches and logs `trace.write_failed`); repair spans keep a count, not the validator text with members' limits; logs and spans are pruned hourly (14 days and 200,000 rows for logs, 62 days for spans, so the month's spend stays whole); a firing message that failed is resent on the next check; with no webhook nothing counts as notified; search filters in SQL before `LIMIT 200`; a request the client abandoned is logged with `aborted: true`. The SLO now counts attempts: each build is its own plan (propose + that build), a failed phase and a propose stopped with no proposal are misses, and a good plan must pass the validator (point 9: we chose Bao's stricter reading, and the dashboard shows rejected drafts as their own figure).
 Changed: the SLO helper in the existing alert test now marks its good plans `accepted: true`, since point 9 makes that part of "good".
 Rejected: tracing companion scoring now (it needs usage from `scoreMatch`, a #59 follow-up); the spend figure is labelled planning-only instead. Keeping anonymous `http.request` lines on stdout only: the row cap bounds them, and the request-id search in /ops needs them.
+
+## 2026-12-23 — Bao's review of #65, 6 points (Khoi, PA#5 task 2.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix the 6 points of Bao's review of manual mode at `beab720`.
+Kept: tests first for the four server points (`db152c2`, red). (1) Adding a stop marks the schedule unsaved, so a refused add cannot be saved without the stop the person sees. (2) A manual plan reads the forecast before its draft is written, so a forecast outage leaves no draft and no `plan.opened`. (3) A failed agent attempt stays in `/v1/ops/plan-sessions`, marked failed, from its `plan.opened` line; the page counts them. (4) Edits stop counting once the plan is saved. (5) `/v1/ops/runs` lists agent runs only. (6) A cancelled drag is cleared (`onDragEnd`), and a drop calls `preventDefault`.
+Changed: for point 4 we kept `edits` as the number of PATCHes (changes sent to be checked) rather than counting changed stops: the same editor sends them in both modes, so the measure is the same for both, and the write-up says what an edit is.
+Rejected: nothing. Points 1 and 6 are in the screen and have no automated test; they still need the browser check.

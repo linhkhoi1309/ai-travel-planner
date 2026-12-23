@@ -33,6 +33,7 @@ const OpsRuns = lazy(() => ops().then((m) => ({ default: m.OpsRuns })));
 const OpsRun = lazy(() => ops().then((m) => ({ default: m.OpsRun })));
 const OpsAlerts = lazy(() => ops().then((m) => ({ default: m.OpsAlerts })));
 const OpsLogs = lazy(() => ops().then((m) => ({ default: m.OpsLogs })));
+const OpsPlans = lazy(() => ops().then((m) => ({ default: m.OpsPlans })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 
 export { useMe };
@@ -79,6 +80,7 @@ export function App() {
   else if ((m = match('/ops/runs/:id', path))) page = needOps(<OpsRun runId={m.id!} />);
   else if (match('/ops/alerts', path)) page = needOps(<OpsAlerts />);
   else if (match('/ops/logs', path)) page = needOps(<OpsLogs />);
+  else if (match('/ops/plans', path)) page = needOps(<OpsPlans />);
   else page = <NotFoundPage />;
 
   return (
