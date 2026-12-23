@@ -19,6 +19,9 @@ import { WeatherUnavailableError } from './weather/openMeteo.js';
 import { noForecast, type WeatherProvider } from './weather/source.js';
 import { spendingCapRouter } from './routes/spendingCap.js';
 import { yourPlacesRouter } from './routes/yourPlaces.js';
+import { postsRouter } from './routes/posts.js';
+import { companionsRouter } from './routes/companions.js';
+import { reportsRouter } from './routes/reports.js';
 import { resolveVersion, type Version } from './version.js';
 import { requestContext } from './obs/http.js';
 import { createLogger, type Logger } from './obs/log.js';
@@ -109,6 +112,9 @@ export function createApp(options: AppOptions = {}) {
   );
   app.use(groupsRouter(groups, sessions));
   app.use(yourPlacesRouter({ db, sessions, data, now }));
+  app.use(postsRouter({ db, sessions, data, now }));
+  app.use(companionsRouter({ db, sessions, model: options.agent?.model, now }));
+  app.use(reportsRouter({ db, sessions, data, now, onRunLog: options.agent?.onRunLog }));
   app.use(
     draftsRouter({
       db,

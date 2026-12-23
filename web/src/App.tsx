@@ -20,6 +20,14 @@ const PlacePage = lazy(() => import('./pages/Place').then((m) => ({ default: m.P
 const MyPlacesPage = lazy(() =>
   import('./pages/MyPlaces').then((m) => ({ default: m.MyPlacesPage })),
 );
+const PostsPage = lazy(() => import('./pages/Posts').then((m) => ({ default: m.PostsPage })));
+const ModerationPage = lazy(() =>
+  import('./pages/Posts').then((m) => ({ default: m.ModerationPage })),
+);
+const CompanionsPage = lazy(() =>
+  import('./pages/Companions').then((m) => ({ default: m.CompanionsPage })),
+);
+const ReportsPage = lazy(() => import('./pages/Reports').then((m) => ({ default: m.ReportsPage })));
 const ops = () => import('./pages/Ops');
 const OpsDashboard = lazy(() => ops().then((m) => ({ default: m.OpsDashboard })));
 const OpsRuns = lazy(() => ops().then((m) => ({ default: m.OpsRuns })));
@@ -62,6 +70,10 @@ export function App() {
   else if (match('/signin', path)) page = <AuthPage onSignedIn={onSignedIn} />;
   else if (match('/profile', path)) page = needUser(<ProfilePage />);
   else if (match('/me/places', path)) page = needUser(<MyPlacesPage />);
+  else if (match('/posts', path)) page = needUser(<PostsPage />);
+  else if (match('/admin', path)) page = needUser(<ModerationPage />);
+  else if (match('/companions', path)) page = needUser(<CompanionsPage />);
+  else if (match('/reports', path)) page = needUser(<ReportsPage />);
   else if (match('/groups', path)) page = needUser(<GroupsPage />);
   else if ((m = match('/groups/:id', path))) page = needUser(<GroupPage id={Number(m.id)} />);
   else if ((m = match('/join/:token', path))) page = needUser(<JoinPage token={m.token!} />);

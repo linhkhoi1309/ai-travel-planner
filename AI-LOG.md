@@ -488,6 +488,22 @@ Kept: tests committed red first (`2f30681`: 21 tests, 20 failing). `users.role` 
 Changed: the first version added `role` to the register answer too; `tests/auth.test.ts` pins that answer to `{id, email, name}` and went red. Rather than edit a PA#3 test, the register answer stays as it was and the new role test reads `/v1/me`, which the screens call after sign-in anyway (`e2bf7b0`, a test that had not passed yet). The review form is shown to every signed-in user, not only after a check-in: the grader tries a review without a check-in, and a hidden form would show nothing to refuse; the 403 is shown under the form in words.
 Rejected: `react-leaflet` (a second dependency for one map; a 60-line wrapper over `leaflet` does it). The screens were not checked in a browser: the browser could not reach the local server (connection refused while `curl` answered), so the layout waits for the deploy.
 
+## 2026-12-20 — posts and travel companions (Bao, PA#5 tasks 2.3, 3.3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: part 9 (moment posts, promotions from a business account approved by an admin, likes, comments) and part 10 (opt in, an AI match score, block, report). Tests first.
+Kept: tests committed red first (`0661909` posts, 10 tests; `b2ac102` companions, 10 tests). Posts: a promotion only from a business account (403 `forbidden` otherwise), pending until an admin approves it; until then only its author sees it, and a like or comment on it is 404 like an unknown post; observers read only. Admin queue at `/v1/admin/posts`. No tool reads the post tables, and PA#4's test 2.6 (no promotional text reaches the model) is still green. Companions: the model gets the two sorted interest lists, no tools and no other text; the answer must parse as `{score 0-100, reason}`, else the overlap of the two lists (Jaccard) is shown and labelled "Overlap score (AI unavailable)". A score is cached per pair and per interest lists, so listing again from either side makes no new call, and a changed list scores again. Blocks hide both people from each other; reports go to the admin (`/v1/admin/user-reports`). Screens: Posts (composer, promotion option for the business account, like, comments), Moderation (admin only, also hidden from the menu for other roles), Companions (opt in, score ring, AI or overlap label, block, report dialog, blocked list).
+Changed: the companions test helper made the email from the name, so "An Nguyen" became `an nguyen@example.com`, which register refuses; the no-names test failed at sign-up before any model call, which is how it showed up (401 instead of 200). The helper now joins the words with a dot (its own commit, no assertion changed). The first `shape()` of a post destructured `authorId` into an unused variable, which ESLint refused; it is now dropped from the answer explicitly.
+Rejected: sending the free-text bio the plan mentioned to the model: brief section 3 lets only places and interests reach a model, so there is no bio at all. Scoring every opted-in pair ahead of time: a list scores at most 30 people, on demand, in parallel, each call with a 15-second timeout.
+
+## 2026-12-20 — report a stop, and public holidays (Bao, PA#5 task 3.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: part 8 (report a stop as closed or wrongly priced, see it in a list linked to the log of that run) and part 5's missing half: `get_weather` already returned `is_holiday`, but neither the prompt nor the screens used it, so a holiday changed nothing. Tests first (`202d62a`, 12 tests, red).
+Kept: `stop_reports`. `POST /v1/plans/:planId/reports` takes a stop index and one of closed, wrong_price, too_far, bad_fit; the report stores `run_<draftId>`, the id the run log already uses, and adds a `report` line to that run's log through the same `onRunLog` the loop writes to, with the place and kind but never who reported. `GET /v1/reports` (your groups; admin and observer see all) and `GET /v1/runs/:runId/reports` for the run page. Holidays: on a fixed-date public holiday the propose and build messages carry `public_holidays`, and one line of the system prompt says what that means (crowds, read the `opening_hours_note`, prefer places that stay open). On an ordinary day no key is added, so the prompts of the dev set, which has no holiday, are byte for byte the same. The draft answers `holidays` and `holidayNotices` (stops whose place note talks about lễ, Tết or holidays); 44 of 150 places have a note, and the notice quotes it rather than guessing whether it means open or closed. A notice is not a violation: Save still runs the validator only. Screens: Report on every stop of a saved plan (a dialog), a Reports page linking each report to `/ops/runs/<runId>`, a holiday hint under the date on the request form, a holiday alert with the notices on the draft.
+Changed: the first holiday-note pattern also matched "nghỉ" (a rest), which in this data is almost always the lunch break ("nghỉ trưa 11:30–13:00"), so every museum would have had a holiday notice; it now looks for lễ, Tết and holiday only. The route test inserted a draft with the id `h000…`; drafts are 32 hex digits, so GET answered 404 before the new fields were read (fixed in its own commit, no assertion changed).
+Rejected: a holiday validator rule that refuses a stop: the notes are free text ("kể cả Lễ, Tết" means open, "ngày lễ mở đến 19:00" means other hours), so a rule would block good plans; it is advice the user reads before Save. The `/ops/runs/<runId>` page itself is Khoi's (observability, task 2.1): until it lands the link has nothing to open, and the report line is in the run's log file.
+
 ## 2026-12-21 — red-team report on 23127325-23127443 (Bao, PA#4 criterion 5)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -521,6 +537,14 @@ Asked for: fix #56 before merging it, as Bao's #61 description asked: `SELF_ASSE
 Kept: Criterion 5's row and "What we did not manage" now point to `docs/red-team/23127325-23127443.md` and say it was added on 2026-12-21, after the `pa4` tag of 2026-12-17, run on a local build of their code (not their deployment), with RT-09 not run. The claimed score is unchanged; the copy at the `pa4` tag stays as it was.
 Changed: nothing.
 Rejected: rewriting the file as if the report had existed at the tag.
+
+## 2026-12-22 — two fixes from the review on #59 (Bao, PA#5 tasks 2.3, 3.3)
+
+Tool: Claude Code (Claude Opus 5.6).
+Asked for: the two bugs Khoi asked to have fixed before merge in the review of `b1f6ca6`, with tests.
+Kept: tests first, 2 failing. An observer's `PUT` and `DELETE /v1/posts/:id/like` answer 403 `forbidden` and the count stays 0; the check comes after the visibility check, as for comments, so a post the observer cannot see is still 404. A fallback companion score is no longer stored, so the next list asks the model again after an outage.
+Changed: the cache lookup also reads only rows with `source = 'model'`, so fallback rows stored before this fix are ignored and replaced by the next model score, without a migration.
+Rejected: storing the fallback and retrying when it is read: the row would never be used.
 
 ## 2026-12-23 — logs, traces, metrics, the SLO alert and /ops (Khoi, PA#5 tasks 1.2, 2.1)
 
