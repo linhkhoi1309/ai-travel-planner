@@ -76,21 +76,26 @@ interface Setup {
   groupId: number;
 }
 
-async function setup(withAgent = true): Promise<Setup> {
+async function setup(
+  withAgent = true,
+  opts: { model?: FakeModelClient; weather?: () => Promise<ReturnType<typeof fixedWeather>> } = {},
+): Promise<Setup> {
   const db = openDb();
   seedRoles(db, 'marking-password');
-  const model = new FakeModelClient(
-    () =>
-      (req: ModelRequest): ModelTurn =>
-        req.system.includes('Phase A') ? final(PROPOSAL) : final({ stops: [] }),
-  );
+  const model =
+    opts.model ??
+    new FakeModelClient(
+      () =>
+        (req: ModelRequest): ModelTurn =>
+          req.system.includes('Phase A') ? final(PROPOSAL) : final({ stops: [] }),
+    );
   const app = createApp({
     db,
     data,
     sessionSecret: 'test-secret',
     log: createLogger({ db }),
     agent: withAgent ? { model } : undefined,
-    weather: async () => fixedWeather(),
+    weather: opts.weather ?? (async () => fixedWeather()),
   });
   const signUp = async (name: string, email: string) => {
     const res = await request(app)
@@ -298,5 +303,62 @@ describe('plan events, both modes (criterion 4)', () => {
     expect(
       (await request(s.app).get('/v1/ops/plan-sessions').set('Authorization', s.alice)).status,
     ).toBe(403);
+  });
+});
+
+// Bao's review of #65 (at beab720). Points 1 and 6 are in the screen
+// (web/src/pages/Draft.tsx) and have no test here.
+describe('review on #65', () => {
+  const count = (db: Db, sql: string) => (db.prepare(sql).get() as { n: number }).n;
+
+  it('2. with the forecast down, opening a manual plan leaves no draft and no plan.opened', async () => {
+    const s = await setup(true, {
+      weather: () => Promise.reject(new Error('Open-Meteo is down')),
+    });
+    const res = await openManual(s);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(count(s.db, 'SELECT COUNT(*) AS n FROM drafts')).toBe(0);
+    expect(count(s.db, "SELECT COUNT(*) AS n FROM logs WHERE event = 'plan.opened'")).toBe(0);
+  });
+
+  it('3. an agent attempt that failed is still a session, marked failed', async () => {
+    const s = await setup(true, {
+      model: new FakeModelClient(() => () => Promise.reject(new Error('overloaded'))),
+    });
+    const p = await request(s.app)
+      .post(`/v1/groups/${s.groupId}/agent/propose`)
+      .set('Authorization', s.alice)
+      .send({ date: SAT, start: '08:00', end: '22:00' });
+    expect(p.status).toBe(503);
+    const res = await request(s.app).get('/v1/ops/plan-sessions').set('Authorization', s.observer);
+    expect(res.body.sessions).toEqual([
+      expect.objectContaining({
+        mode: 'agent',
+        userId: s.aliceId,
+        groupId: s.groupId,
+        saved: false,
+        failed: true,
+      }),
+    ]);
+  });
+
+  it('4. edits stop counting once the plan is saved', async () => {
+    const s = await setup();
+    const id = (await openManual(s)).body.id as string;
+    await patch(s, id, VALID);
+    expect((await save(s, id)).status).toBe(201);
+    await patch(s, id, VALID);
+    await patch(s, id, VALID);
+    const res = await request(s.app).get('/v1/ops/plan-sessions').set('Authorization', s.observer);
+    expect(res.body.sessions).toEqual([expect.objectContaining({ edits: 1, saved: true })]);
+  });
+
+  it('5. a manual plan is not listed among agent runs', async () => {
+    const s = await setup();
+    const id = (await openManual(s)).body.id as string;
+    await patch(s, id, VALID);
+    expect((await save(s, id)).status).toBe(201);
+    const runs = await request(s.app).get('/v1/ops/runs').set('Authorization', s.observer);
+    expect(runs.body.runs.map((r: { runId: string }) => r.runId)).not.toContain(`run_${id}`);
   });
 });
