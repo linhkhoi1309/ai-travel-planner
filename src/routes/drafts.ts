@@ -19,6 +19,7 @@ import {
   propose,
   type Budget,
   type LimitReason,
+  type Outcome,
   type RunLogRecord,
 } from '../agent/loop.js';
 import { systemClock, type Clock, type ModelClient } from '../agent/model.js';
@@ -37,6 +38,9 @@ import type { GroupsRepo } from '../groups/repo.js';
 import { sendProblem, zodFieldErrors } from '../problem.js';
 import { validatePlan, type ValidationResult } from '../validator/index.js';
 import type { WeatherProvider } from '../weather/source.js';
+import { logContext, setRunId } from '../obs/context.js';
+import type { Logger } from '../obs/log.js';
+import { newSpanId, recordSpan, spansFromRunLog } from '../obs/trace.js';
 
 export interface AgentOptions {
   model: ModelClient;
@@ -58,6 +62,7 @@ export interface DraftsDeps {
   weather: WeatherProvider;
   agent: AgentOptions | undefined;
   now: () => Date;
+  log: Logger;
 }
 
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:MM, 00:00–23:59');
@@ -106,7 +111,7 @@ interface DraftRow {
 const param = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 export function draftsRouter(deps: DraftsDeps): Router {
-  const { db, groups, sessions, data, weather, agent, now } = deps;
+  const { db, groups, sessions, data, weather, agent, now, log } = deps;
   const router = Router();
   const auth = requireUser(sessions);
   const json = express.json({ limit: '50kb' });
@@ -225,16 +230,90 @@ export function draftsRouter(deps: DraftsDeps): Router {
     };
   };
 
-  const agentDeps = (draftId: string) => ({
-    model: agent!.model,
-    clock: agent!.clock ?? systemClock,
-    runId: `run_${draftId}`,
-    onLog: agent!.onRunLog,
-  });
+  /** The loop's run log goes to the file (onRunLog) and becomes child spans of the phase. */
+  const agentDeps = (draftId: string, phaseSpanId: string) => {
+    const toSpans = spansFromRunLog(db, phaseSpanId, now, log);
+    return {
+      model: agent!.model,
+      clock: agent!.clock ?? systemClock,
+      runId: `run_${draftId}`,
+      onLog: (record: RunLogRecord) => {
+        agent!.onRunLog?.(record);
+        toSpans(record);
+        if (record.type === 'limit') {
+          log.warn('agent.limit', { phase: record.phase, reason: record.reason });
+        }
+      },
+    };
+  };
+
+  /**
+   * One agent phase as a `run` span. Its time is what the phase added to the
+   * loop's budget (the counter behind the limits), so the user's time between
+   * the confirmations is not in it. A phase that throws is a model error.
+   */
+  const tracedPhase = async <T>(
+    phase: 'propose' | 'build',
+    draft: { id: string; groupId: number; ownerId: number },
+    budget: Budget,
+    run: (deps: ReturnType<typeof agentDeps>) => Promise<Outcome<T>>,
+  ): Promise<Outcome<T>> => {
+    const runId = `run_${draft.id}`;
+    setRunId(runId);
+    const spanId = newSpanId();
+    const startedAt = now().getTime();
+    const msBefore = budget.ms;
+    const base = {
+      userId: draft.ownerId,
+      groupId: draft.groupId,
+      requestId: logContext().requestId,
+    };
+    log.info('agent.phase_started', { phase, groupId: draft.groupId });
+    try {
+      const out = await run(agentDeps(draft.id, spanId));
+      const attrs = {
+        ...base,
+        ...(phase === 'build' ? { built: out.result !== null } : {}),
+        result: out.result !== null,
+        accepted: out.result !== null && out.problems.length === 0,
+        limitReached: out.limitReached,
+        problems: out.problems.length,
+        toolCalls: out.budget.toolCalls,
+        modelCalls: out.budget.modelCalls,
+        repairs: out.budget.repairs,
+        costUsd: out.budget.costUsd,
+      };
+      const ms = budget.ms - msBefore;
+      recordSpan(
+        db,
+        { runId, spanId, kind: 'run', name: phase, startedAt, ms, ok: true, attrs },
+        log,
+      );
+      log.info('agent.phase_finished', { phase, ms, ...attrs });
+      return out;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      recordSpan(
+        db,
+        {
+          runId,
+          spanId,
+          kind: 'run',
+          name: phase,
+          startedAt,
+          ms: budget.ms - msBefore,
+          ok: false,
+          attrs: { ...base, error: 'model', message },
+        },
+        log,
+      );
+      throw err;
+    }
+  };
 
   /** A model call that failed (key cap spent, overloaded, network down): 503, not 500. */
   const modelFailed = (res: Response, err: unknown) => {
-    console.warn(`agent: model call failed: ${err instanceof Error ? err.message : String(err)}`);
+    log.warn('agent.model_failed', { error: err instanceof Error ? err.message : String(err) });
     sendProblem(
       res,
       'agent-unavailable',
@@ -313,8 +392,11 @@ export function draftsRouter(deps: DraftsDeps): Router {
     running.add(id);
     try {
       let out;
+      const budget = newBudget();
       try {
-        out = await propose(request, ctx, agentDeps(id), newBudget());
+        out = await tracedPhase('propose', { id, groupId, ownerId: me }, budget, (d) =>
+          propose(request, ctx, d, budget),
+        );
       } catch (err) {
         // No proposal to confirm: keep no draft rather than one stuck at 409 no-proposal.
         db.prepare('DELETE FROM drafts WHERE id = ?').run(id);
@@ -415,16 +497,17 @@ export function draftsRouter(deps: DraftsDeps): Router {
       const ctx = await contextFor(row.group_id, me);
       let out;
       try {
-        out = await build(
-          {
-            request: JSON.parse(row.request) as PlanRequest,
-            proposal: JSON.parse(row.proposal) as Proposal,
-            pinned: JSON.parse(row.pinned) as string[],
-            removed: JSON.parse(row.removed) as string[],
-          },
-          ctx,
-          agentDeps(row.id),
+        const input = {
+          request: JSON.parse(row.request) as PlanRequest,
+          proposal: JSON.parse(row.proposal) as Proposal,
+          pinned: JSON.parse(row.pinned) as string[],
+          removed: JSON.parse(row.removed) as string[],
+        };
+        out = await tracedPhase(
+          'build',
+          { id: row.id, groupId: row.group_id, ownerId: me },
           budget,
+          (d) => build(input, ctx, d, budget),
         );
       } catch (err) {
         // The draft stays confirmed, so the owner can build again; the tool calls
@@ -502,6 +585,12 @@ export function draftsRouter(deps: DraftsDeps): Router {
       now().toISOString(),
       row.id,
     );
+    setRunId(`run_${row.id}`);
+    log.info('plan.edit', {
+      mode: 'agent',
+      draftId: row.id,
+      stops: parsed.data.schedule.stops.length,
+    });
     res.json(view(reload(row.id), await contextFor(row.group_id, me)));
   });
 
@@ -531,8 +620,49 @@ export function draftsRouter(deps: DraftsDeps): Router {
       return;
     }
     const ctx = await contextFor(row.group_id, me);
+    const runId = `run_${row.id}`;
+    setRunId(runId);
+    const saveSpanId = newSpanId();
+    const saveStarted = now().getTime();
     const { validation, cost } = check(parsed.data, ctx);
+    const rules = [...new Set(validation.violations.map((v) => v.rule))];
+    recordSpan(
+      db,
+      {
+        runId,
+        parentId: saveSpanId,
+        kind: 'validator',
+        name: 'validatePlan',
+        startedAt: saveStarted,
+        ms: now().getTime() - saveStarted,
+        ok: validation.ok && cost !== null,
+        attrs: { violations: validation.violations.length, rules },
+      },
+      log,
+    );
+    const saveSpan = (ok: boolean, attrs: Record<string, unknown>) =>
+      recordSpan(
+        db,
+        {
+          runId,
+          spanId: saveSpanId,
+          kind: 'save',
+          name: 'save',
+          startedAt: saveStarted,
+          ms: now().getTime() - saveStarted,
+          ok,
+          attrs: { userId: me, groupId: row.group_id, ...attrs },
+        },
+        log,
+      );
     if (!validation.ok || !cost) {
+      saveSpan(false, { blocked: true, violations: validation.violations.length });
+      log.info('plan.save_blocked', {
+        mode: 'agent',
+        draftId: row.id,
+        violations: validation.violations.length,
+        rules,
+      });
       sendProblem(
         res,
         'plan-invalid',
@@ -565,6 +695,14 @@ export function draftsRouter(deps: DraftsDeps): Router {
           now().toISOString(),
         );
       return Number(lastInsertRowid);
+    });
+    saveSpan(true, { planId });
+    log.info('plan.saved', {
+      mode: 'agent',
+      planId,
+      draftId: row.id,
+      groupId: row.group_id,
+      violationsBlocked: 0,
     });
     res.status(201).json({ planId, groupId: row.group_id });
   });
