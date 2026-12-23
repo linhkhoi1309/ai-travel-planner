@@ -515,3 +515,70 @@ describe('Discord notifier', () => {
     await expect(notify('x')).rejects.toThrow(/404/);
   });
 });
+
+describe('the parts that meet in /ops', () => {
+  it('a model span names the model that answered', async () => {
+    const s = await setup(Object.assign(scriptedModel(), { model: 'claude-haiku-5-5' }));
+    const runId = await fullPlan(s);
+    const res = await request(s.app).get(`/v1/ops/runs/${runId}`).set('Authorization', s.observer);
+    const calls = (res.body.spans as { kind: string; attrs: Record<string, unknown> }[]).filter(
+      (x) => x.kind === 'model',
+    );
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.attrs).toMatchObject({ model: 'claude-haiku-5-5', inputTokens: 1000 });
+    }
+  });
+
+  it("a reported stop is a line in that run's log, without the note", async () => {
+    const s = await setup();
+    const runId = await fullPlan(s);
+    const { id: planId } = s.db
+      .prepare('SELECT id FROM plans WHERE draft_id IS NOT NULL')
+      .get() as {
+      id: number;
+    };
+    const report = await request(s.app)
+      .post(`/v1/plans/${planId}/reports`)
+      .set('Authorization', s.alice)
+      .send({ stopIndex: 1, kind: 'closed', note: 'Binh Tran said it was shut' });
+    expect(report.status).toBe(201);
+    const res = await request(s.app).get(`/v1/ops/runs/${runId}`).set('Authorization', s.observer);
+    const line = (
+      res.body.logs as { event: string; runId: string; fields: Record<string, unknown> }[]
+    ).find((l) => l.event === 'plan.reported');
+    expect(line).toMatchObject({
+      runId,
+      fields: { reportId: report.body.id, planId, stopIndex: 1, placeId: 'f02', kind: 'closed' },
+    });
+    expect(allRows(s.db, 'logs') + s.lines.join('')).not.toContain('Binh Tran');
+  });
+
+  it("counts a companion score's model call in this month's spend", async () => {
+    const s = await setup(
+      new FakeModelClient(() => withUsage(final({ score: 82, reason: 'Both love food.' }))),
+    );
+    const binh = await request(s.app)
+      .post('/v1/auth/login')
+      .send({ email: 'binh@example.com', password: 'password-123' });
+    for (const auth of [s.alice, `Bearer ${binh.body.token as string}`]) {
+      await request(s.app)
+        .put('/v1/me/profile')
+        .set('Authorization', auth)
+        .send({ interests: ['food'] });
+      await request(s.app)
+        .put('/v1/companions/me')
+        .set('Authorization', auth)
+        .send({ optIn: true });
+    }
+    const list = await request(s.app).get('/v1/companions').set('Authorization', s.alice);
+    expect(list.status).toBe(200);
+    const m = await request(s.app).get('/v1/ops/metrics').set('Authorization', s.observer);
+    expect(m.body.spendMonthUsd).toBeCloseTo(0.002);
+    const logs = await request(s.app)
+      .get('/v1/ops/logs?event=companion.')
+      .set('Authorization', s.observer);
+    expect(logs.body.logs).toHaveLength(1);
+    expect(logs.body.logs[0].fields).toMatchObject({ inputTokens: 1000, costUsd: 0.002 });
+  });
+});
