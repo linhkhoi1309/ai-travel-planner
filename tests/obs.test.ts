@@ -5,6 +5,9 @@
 // Metrics and the SLO are SQL over spans; the alert fires and resolves once per
 // change, with a fake clock. No name, email, password or key in any log line
 // (trap 2: criterion 3 is capped at 4 otherwise).
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -13,9 +16,12 @@ import type { Proposal } from '../src/agent/schemas.js';
 import type { MenuItem, Place } from '../src/data/types.js';
 import { openDb, type Db } from '../src/db.js';
 import { createAlerter, discordNotifier, type AlertChange } from '../src/obs/alerts.js';
+import { requestContext } from '../src/obs/http.js';
+import { planOutcomes, sloStatus } from '../src/obs/metrics.js';
+import { pruneObs } from '../src/obs/retention.js';
 import { setRunId, withContext } from '../src/obs/context.js';
 import { createLogger } from '../src/obs/log.js';
-import { recordSpan } from '../src/obs/trace.js';
+import { recordSpan, spansFromRunLog } from '../src/obs/trace.js';
 import { seedRoles } from '../src/seedDemo.js';
 import { FakeModelClient, final, toolCall } from './fixtures/fakeModel.js';
 import { MENU, MINUTES, PLACES, fixedWeather, makePlaceData } from './fixtures/placeData.js';
@@ -387,7 +393,7 @@ describe('SLO alert (fake clock)', () => {
       startedAt: at - ms / 2,
       ms: ms / 2,
       ok,
-      attrs: ok ? { built: true } : { error: 'model' },
+      attrs: ok ? { built: true, result: true, accepted: true } : { error: 'model' },
     });
   };
   const modelError = (db: Db, runId: string, at: number) =>
@@ -513,5 +519,203 @@ describe('Discord notifier', () => {
       async () => new Response('no', { status: 404 }),
     );
     await expect(notify('x')).rejects.toThrow(/404/);
+  });
+});
+
+// Bao's review of #64 (12 points, at ad6131d).
+describe('review on #64', () => {
+  const T0 = Date.parse('2026-12-23T10:00:00Z');
+  const phase = (
+    db: Db,
+    runId: string,
+    name: 'propose' | 'build',
+    endAt: number,
+    ms: number,
+    attrs: Record<string, unknown>,
+    ok = true,
+  ) => recordSpan(db, { runId, kind: 'run', name, startedAt: endAt - ms, ms, ok, attrs });
+  const good = { built: true, result: true, accepted: true, limitReached: null };
+
+  it('1. a span that cannot be written never fails a plan or a save', async () => {
+    const s = await setup();
+    s.db.exec('DROP TABLE spans');
+    await fullPlan(s); // propose 201, build 200, save 201
+    const events = s.lines.map((l) => (JSON.parse(l) as { event: string }).event);
+    expect(events).toContain('trace.write_failed');
+  });
+
+  it('2. a repair span keeps only how many problems there were, not their text', () => {
+    const db = openDb();
+    spansFromRunLog(
+      db,
+      'parent',
+      () => new Date(T0),
+    )({
+      type: 'repair',
+      runId: 'run_x',
+      phase: 'build',
+      round: 1,
+      problems: ['member_1 spends 320000 VND, above their limit of 150000 VND'],
+    });
+    const row = db.prepare("SELECT attrs FROM spans WHERE kind = 'repair'").get() as {
+      attrs: string;
+    };
+    expect(JSON.parse(row.attrs)).toMatchObject({ problems: 1 });
+    expect(row.attrs).not.toMatch(/150000|320000|member_1/);
+  });
+
+  it('3. old log lines and spans are pruned, and the log table has a row cap', () => {
+    const db = openDb();
+    const now = new Date(T0);
+    const day = 86_400_000;
+    const insertLog = db.prepare(
+      "INSERT INTO logs (time, level, event, fields) VALUES (?, 'info', 'x', '{}')",
+    );
+    insertLog.run(new Date(T0 - 15 * day).toISOString());
+    for (let i = 0; i < 4; i++) insertLog.run(new Date(T0 - i * 1000).toISOString());
+    phase(db, 'run_old', 'build', T0 - 63 * day, 1000, good);
+    phase(db, 'run_new', 'build', T0 - day, 1000, good);
+
+    pruneObs(db, now, { maxLogRows: 3 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM logs').get()).toEqual({ n: 3 });
+    const runs = db.prepare('SELECT DISTINCT run_id FROM spans').all() as { run_id: string }[];
+    expect(runs.map((r) => r.run_id)).toEqual(['run_new']);
+  });
+
+  const modelErrorSpans = (db: Db) => {
+    phase(db, 'e1', 'propose', T0 - 60_000, 1000, { error: 'model' }, false);
+    phase(db, 'e2', 'propose', T0 - 30_000, 1000, { error: 'model' }, false);
+  };
+
+  it('4. a firing message that could not be sent is sent again on the next check', async () => {
+    const db = openDb();
+    modelErrorSpans(db);
+    const sent: string[] = [];
+    let fail = true;
+    const a = createAlerter({
+      db,
+      now: () => new Date(T0),
+      notify: async (text) => {
+        if (fail) throw new Error('discord down');
+        sent.push(text);
+      },
+    });
+    expect(await a.check()).toHaveLength(1);
+    expect(sent).toEqual([]);
+    fail = false;
+    await a.check();
+    expect(sent).toEqual([expect.stringMatching(/^\[atp-web\] FIRING: Model errors/)]);
+    await a.check();
+    expect(sent).toHaveLength(1); // sent once, not every minute
+    expect(db.prepare('SELECT notified FROM alerts').get()).toEqual({ notified: 1 });
+  });
+
+  it('5. with no channel the history does not say anyone was notified', async () => {
+    const db = openDb();
+    modelErrorSpans(db);
+    const lines: string[] = [];
+    const a = createAlerter({
+      db,
+      now: () => new Date(T0),
+      notify: null,
+      log: createLogger({ write: (l) => lines.push(l) }),
+    });
+    expect(await a.check()).toHaveLength(1);
+    await a.check();
+    expect(db.prepare('SELECT notified FROM alerts').get()).toEqual({ notified: 0 });
+    expect(lines.join('')).not.toContain('alert.notified');
+  });
+
+  it('6. a propose that stops on a limit with no proposal counts as a miss', async () => {
+    // The model keeps calling tools and never proposes: the tool-call limit stops it.
+    const s = await setup(
+      new FakeModelClient(() => () => withUsage(toolCall('get_profile', { member: 'all' }))),
+    );
+    const p = await request(s.app)
+      .post(`/v1/groups/${s.groupId}/agent/propose`)
+      .set('Authorization', s.alice)
+      .send({ date: SAT, start: '08:00', end: '22:00' });
+    expect(p.status).toBeLessThan(500);
+    const outcomes = planOutcomes(s.db, new Date(0), new Date(Date.now() + 60_000));
+    expect(outcomes).toEqual([expect.objectContaining({ good: false })]);
+
+    const db = openDb();
+    for (const r of ['r1', 'r2', 'r3'])
+      phase(db, r, 'propose', T0 - 60_000, 90_000, { result: false, limitReached: 'time' });
+    expect(sloStatus(db, new Date(T0))).toMatchObject({ plans: 3, good: 0, failing: true });
+  });
+
+  it('7. each build of a draft is its own plan: propose + that build', () => {
+    const db = openDb();
+    phase(db, 'r1', 'propose', T0 - 5 * 60_000, 20_000, { result: true });
+    phase(db, 'r1', 'build', T0 - 4 * 60_000, 25_000, good);
+    phase(db, 'r1', 'build', T0 - 3 * 60_000, 25_000, good);
+    const out = planOutcomes(db, new Date(T0 - 3_600_000), new Date(T0));
+    expect(out.map((o) => [o.ms, o.good])).toEqual([
+      [45_000, true],
+      [45_000, true],
+    ]);
+  });
+
+  it('8. a failed build is a miss, and the good retry after it is a good plan', () => {
+    const db = openDb();
+    phase(db, 'r1', 'propose', T0 - 5 * 60_000, 10_000, { result: true });
+    phase(db, 'r1', 'build', T0 - 4 * 60_000, 5_000, { error: 'model' }, false);
+    phase(db, 'r1', 'build', T0 - 3 * 60_000, 20_000, good);
+    const out = planOutcomes(db, new Date(T0 - 3_600_000), new Date(T0));
+    expect(out.map((o) => o.good)).toEqual([false, true]);
+  });
+
+  it('9. a schedule that still breaks a rule is not a good plan', () => {
+    const db = openDb();
+    phase(db, 'r1', 'propose', T0 - 5 * 60_000, 10_000, { result: true });
+    phase(db, 'r1', 'build', T0 - 4 * 60_000, 30_000, {
+      built: true,
+      result: true,
+      accepted: false,
+      limitReached: 'repairs',
+    });
+    const out = planOutcomes(db, new Date(T0 - 3_600_000), new Date(T0));
+    expect(out).toEqual([expect.objectContaining({ built: true, accepted: false, good: false })]);
+  });
+
+  it('10. the spend figure says it counts the planning agent only', async () => {
+    const s = await setup();
+    const res = await request(s.app).get('/v1/ops/metrics').set('Authorization', s.observer);
+    expect(res.body).toMatchObject({ spendScope: 'planning' });
+  });
+
+  it('11. a search finds a run older than the 200 newest', async () => {
+    const s = await setup();
+    phase(s.db, 'run_old', 'build', T0 - 3_600_000, 1000, good);
+    for (let i = 0; i < 205; i++) phase(s.db, `run_${i}`, 'build', T0 + i * 1000, 1000, good);
+    const res = await request(s.app).get('/v1/ops/runs?q=run_old').set('Authorization', s.admin);
+    expect(res.body.runs.map((r: { runId: string }) => r.runId)).toEqual(['run_old']);
+  });
+
+  it('12. a request the client gave up on is still logged, marked aborted', async () => {
+    const lines: string[] = [];
+    const app = express();
+    app.use(requestContext(createLogger({ write: (l) => lines.push(l) })));
+    app.get('/v1/slow', (_req, res) => {
+      setTimeout(() => res.json({ ok: true }), 300);
+    });
+    const server = app.listen(0);
+    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((resolve) => {
+      const req = httpRequest({ port, path: '/v1/slow' });
+      req.on('error', () => resolve());
+      req.end();
+      setTimeout(() => {
+        req.destroy();
+        resolve();
+      }, 50);
+    });
+    await new Promise((r) => setTimeout(r, 500));
+    server.close();
+    const line = lines
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((l) => l.event === 'http.request');
+    expect(line).toMatchObject({ route: '/v1/slow', aborted: true });
   });
 });
