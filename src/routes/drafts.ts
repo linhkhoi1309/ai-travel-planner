@@ -353,6 +353,8 @@ export function draftsRouter(deps: DraftsDeps): Router {
       return;
     }
     const { date, start, end } = parsed.data;
+    // The forecast first: if it is down, no draft and no plan.opened are left.
+    const ctx = await contextFor(groupId, me);
     const id = randomBytes(16).toString('hex');
     const at = now().toISOString();
     db.prepare(
@@ -368,7 +370,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
       at,
     );
     planOpened('manual', id, groupId, me);
-    res.status(201).json(view(reload(id), await contextFor(groupId, me)));
+    res.status(201).json(view(reload(id), ctx));
   });
 
   router.post('/v1/groups/:groupId/agent/propose', auth, json, async (req, res) => {
@@ -636,15 +638,19 @@ export function draftsRouter(deps: DraftsDeps): Router {
       });
       return;
     }
+    // An edit is one change sent to be checked (one PATCH), the same in both
+    // modes; once the plan is saved, later PATCHes are not counted.
     db.prepare(
-      `UPDATE drafts SET status = 'built', schedule = ?, edits = edits + 1, updated_at = ?
+      `UPDATE drafts SET status = 'built', schedule = ?, updated_at = ?,
+         edits = edits + (CASE WHEN EXISTS (SELECT 1 FROM plans WHERE draft_id = drafts.id)
+                               THEN 0 ELSE 1 END)
        WHERE id = ?`,
     ).run(JSON.stringify(parsed.data.schedule), now().toISOString(), row.id);
     setRunId(`run_${row.id}`);
     log.info('plan.edit', {
       mode: row.mode,
       draftId: row.id,
-      edits: row.edits + 1,
+      edits: reload(row.id).edits,
       stops: parsed.data.schedule.stops.length,
     });
     const shown = view(reload(row.id), await contextFor(row.group_id, me));

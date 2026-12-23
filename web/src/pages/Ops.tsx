@@ -781,6 +781,8 @@ interface PlanSession {
   edits: number;
   violationsBlocked: number;
   saved: boolean;
+  /** An agent attempt whose propose failed (its draft is gone). */
+  failed: boolean;
   seconds: number | null;
 }
 
@@ -807,9 +809,9 @@ export function OpsPlans() {
   return (
     <OpsFrame
       title="Plans, agent and manual"
-      description="From the request (plan.opened) to Save (plan.saved), as the person lived it, waits for the model included."
+      description="From the request (plan.opened) to Save (plan.saved), as the person lived it, waits for the model included. An edit is one change sent to be checked, the same in both modes. Agent attempts that failed are listed and count in the failed figure; a retry starts a new clock."
     >
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="Median, agent" value={agent === null ? '–' : secs(agent * 1000)} />
         <Stat label="Median, manual" value={manual === null ? '–' : secs(manual * 1000)} />
         <Stat
@@ -818,6 +820,10 @@ export function OpsPlans() {
           hint="medians over all saved plans; the write-up pairs them per request"
         />
         <Stat label="Saved plans" value={(q.data?.sessions ?? []).filter((s) => s.saved).length} />
+        <Stat
+          label="Failed agent attempts"
+          value={(q.data?.sessions ?? []).filter((s) => s.failed).length}
+        />
       </div>
       <div className="mb-4">
         <Select
@@ -865,7 +871,13 @@ export function OpsPlans() {
                   </Link>
                 </Td>
                 <Td className="text-right tabular-nums">
-                  {s.seconds === null ? <Badge>not saved</Badge> : secs(s.seconds * 1000)}
+                  {s.failed ? (
+                    <Badge tone="destructive">failed</Badge>
+                  ) : s.seconds === null ? (
+                    <Badge>not saved</Badge>
+                  ) : (
+                    secs(s.seconds * 1000)
+                  )}
                 </Td>
                 <Td className="text-right tabular-nums">{s.edits}</Td>
                 <Td className="text-right tabular-nums">{s.violationsBlocked}</Td>
