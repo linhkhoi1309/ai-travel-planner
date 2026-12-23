@@ -6,9 +6,12 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   Compass,
+  HeartHandshake,
   LogIn,
   LogOut,
   MapPinned,
+  Newspaper,
+  ShieldCheck,
   Menu,
   Monitor,
   Moon,
@@ -50,6 +53,9 @@ export const NAV: NavItem[] = [
   { to: '/', label: 'Explore', icon: Search },
   { to: '/groups', label: 'Groups', icon: Users, auth: true },
   { to: '/me/places', label: 'My places', icon: MapPinned, auth: true },
+  { to: '/posts', label: 'Posts', icon: Newspaper, auth: true },
+  { to: '/companions', label: 'Companions', icon: HeartHandshake, auth: true },
+  { to: '/admin', label: 'Moderation', icon: ShieldCheck, auth: true, roles: ['admin'] },
   { to: '/profile', label: 'Profile', icon: UserRound, auth: true },
   { to: '/ops', label: 'Ops', icon: Activity, auth: true, roles: ['admin', 'observer'] },
 ];

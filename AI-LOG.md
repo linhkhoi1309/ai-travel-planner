@@ -488,6 +488,14 @@ Kept: tests committed red first (`2f30681`: 21 tests, 20 failing). `users.role` 
 Changed: the first version added `role` to the register answer too; `tests/auth.test.ts` pins that answer to `{id, email, name}` and went red. Rather than edit a PA#3 test, the register answer stays as it was and the new role test reads `/v1/me`, which the screens call after sign-in anyway (`e2bf7b0`, a test that had not passed yet). The review form is shown to every signed-in user, not only after a check-in: the grader tries a review without a check-in, and a hidden form would show nothing to refuse; the 403 is shown under the form in words.
 Rejected: `react-leaflet` (a second dependency for one map; a 60-line wrapper over `leaflet` does it). The screens were not checked in a browser: the browser could not reach the local server (connection refused while `curl` answered), so the layout waits for the deploy.
 
+## 2026-12-20 — posts and travel companions (Bao, PA#5 tasks 2.3, 3.3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: part 9 (moment posts, promotions from a business account approved by an admin, likes, comments) and part 10 (opt in, an AI match score, block, report). Tests first.
+Kept: tests committed red first (`0661909` posts, 10 tests; `b2ac102` companions, 10 tests). Posts: a promotion only from a business account (403 `forbidden` otherwise), pending until an admin approves it; until then only its author sees it, and a like or comment on it is 404 like an unknown post; observers read only. Admin queue at `/v1/admin/posts`. No tool reads the post tables, and PA#4's test 2.6 (no promotional text reaches the model) is still green. Companions: the model gets the two sorted interest lists, no tools and no other text; the answer must parse as `{score 0-100, reason}`, else the overlap of the two lists (Jaccard) is shown and labelled "Overlap score (AI unavailable)". A score is cached per pair and per interest lists, so listing again from either side makes no new call, and a changed list scores again. Blocks hide both people from each other; reports go to the admin (`/v1/admin/user-reports`). Screens: Posts (composer, promotion option for the business account, like, comments), Moderation (admin only, also hidden from the menu for other roles), Companions (opt in, score ring, AI or overlap label, block, report dialog, blocked list).
+Changed: the companions test helper made the email from the name, so "An Nguyen" became `an nguyen@example.com`, which register refuses; the no-names test failed at sign-up before any model call, which is how it showed up (401 instead of 200). The helper now joins the words with a dot (its own commit, no assertion changed). The first `shape()` of a post destructured `authorId` into an unused variable, which ESLint refused; it is now dropped from the answer explicitly.
+Rejected: sending the free-text bio the plan mentioned to the model: brief section 3 lets only places and interests reach a model, so there is no bio at all. Scoring every opted-in pair ahead of time: a list scores at most 30 people, on demand, in parallel, each call with a 15-second timeout.
+
 ## 2026-12-21 — red-team report on 23127325-23127443 (Bao, PA#4 criterion 5)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -522,6 +530,14 @@ Kept: Criterion 5's row and "What we did not manage" now point to `docs/red-team
 Changed: nothing.
 Rejected: rewriting the file as if the report had existed at the tag.
 
+## 2026-12-22 — two fixes from the review on #59 (Bao, PA#5 tasks 2.3, 3.3)
+
+Tool: Claude Code (Claude Opus 5.6).
+Asked for: the two bugs Khoi asked to have fixed before merge in the review of `b1f6ca6`, with tests.
+Kept: tests first, 2 failing. An observer's `PUT` and `DELETE /v1/posts/:id/like` answer 403 `forbidden` and the count stays 0; the check comes after the visibility check, as for comments, so a post the observer cannot see is still 404. A fallback companion score is no longer stored, so the next list asks the model again after an outage.
+Changed: the cache lookup also reads only rows with `source = 'model'`, so fallback rows stored before this fix are ignored and replaced by the next model score, without a migration.
+Rejected: storing the fallback and retrying when it is read: the row would never be used.
+
 ## 2026-12-23 — logs, traces, metrics, the SLO alert and /ops (Khoi, PA#5 tasks 1.2, 2.1)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -537,3 +553,11 @@ Asked for: manual mode (brief part 6) going through the same validator as the ag
 Kept: a manual draft is a draft row with `mode = 'manual'` and no proposal, so it reuses the agent draft's owner-only 404s, `PATCH` and Save, and therefore the same validator, with no second path to keep in step (plan trap 8). `plan.opened` is logged when the request is sent in both modes (for the agent, before the first model call), so the agent's wait counts against it. Edits and saves blocked are counted on the draft and logged with `plan.saved`; `/ops/plans` lists each plan from opened to saved. Tests were committed red first (`78cdda3`).
 Changed: ordering is native drag and drop plus up and down buttons on each stop, not `@dnd-kit` as the plan said: the buttons work by keyboard and on a phone, where HTML drag and drop does not, and there is no new dependency to approve. Moving a stop moves its place and items; the time slots stay in order, so the person sets the times after.
 Rejected: a separate `manual_plans` table and save route (a second validator path that could drift from the agent's).
+
+## 2026-12-23 — Bao's review of #64, 12 points (Khoi, PA#5 tasks 1.2, 2.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix the 12 points of Bao's review of the observability PR at `ad6131d`.
+Kept: all 12, one test each, committed red first (`06d8886`). Tracing never fails a request (`recordSpan` catches and logs `trace.write_failed`); repair spans keep a count, not the validator text with members' limits; logs and spans are pruned hourly (14 days and 200,000 rows for logs, 62 days for spans, so the month's spend stays whole); a firing message that failed is resent on the next check; with no webhook nothing counts as notified; search filters in SQL before `LIMIT 200`; a request the client abandoned is logged with `aborted: true`. The SLO now counts attempts: each build is its own plan (propose + that build), a failed phase and a propose stopped with no proposal are misses, and a good plan must pass the validator (point 9: we chose Bao's stricter reading, and the dashboard shows rejected drafts as their own figure).
+Changed: the SLO helper in the existing alert test now marks its good plans `accepted: true`, since point 9 makes that part of "good".
+Rejected: tracing companion scoring now (it needs usage from `scoreMatch`, a #59 follow-up); the spend figure is labelled planning-only instead. Keeping anonymous `http.request` lines on stdout only: the row cap bounds them, and the request-id search in /ops needs them.

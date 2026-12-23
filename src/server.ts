@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { openDb } from './db.js';
 import { createAlerter, discordNotifier, startAlerts, type Notify } from './obs/alerts.js';
 import { createLogger, stdoutLogger } from './obs/log.js';
+import { pruneObs } from './obs/retention.js';
 import { seedDemo, seedRoles } from './seedDemo.js';
 import { createForecastProvider } from './weather/openMeteo.js';
 
@@ -37,13 +38,23 @@ if (!model) log.warn('agent.off', { detail: 'ANTHROPIC_API_KEY is not set' });
 const spendCap = Number(process.env.MODEL_SPEND_CAP_USD);
 
 // The SLO alert, checked every minute. Without DISCORD_WEBHOOK_URL it still
-// writes the alert history (/ops) and a log line, and says it notified no one.
+// writes the alert history (/ops) and its log lines, with notified = 0.
 const webhook = process.env.DISCORD_WEBHOOK_URL;
-const notify: Notify = webhook
-  ? discordNotifier(webhook)
-  : async (text) => log.warn('alert.no_channel', { text });
+const notify: Notify | null = webhook ? discordNotifier(webhook) : null;
 if (!webhook) log.warn('alert.no_channel', { detail: 'DISCORD_WEBHOOK_URL is not set' });
 startAlerts(createAlerter({ db, now: () => new Date(), notify, log }), 60_000, log);
+
+// Old log lines and spans go, so a flood of requests cannot fill the volume.
+const prune = () => {
+  try {
+    const removed = pruneObs(db, new Date());
+    if (removed.logs || removed.spans) log.info('obs.pruned', removed);
+  } catch (err) {
+    log.error('obs.prune_failed', { error: err });
+  }
+};
+prune();
+setInterval(prune, 3_600_000).unref();
 
 createApp({
   db,

@@ -33,6 +33,7 @@ interface Metrics {
   window: '24h' | '7d';
   plans: number;
   plansGood: number;
+  plansRejected: number;
   plansPerHour: number;
   planSeconds: { p50: number | null; p90: number | null };
   toolCalls: number;
@@ -290,7 +291,7 @@ export function OpsDashboard() {
             <Stat
               label="Within 60 s"
               value={pct(q.data.plans ? q.data.plansGood / q.data.plans : null)}
-              hint={`${q.data.plansGood}/${q.data.plans}, failures count as misses`}
+              hint={`${q.data.plansGood}/${q.data.plans}; failures and ${q.data.plansRejected} rejected count as misses`}
               tone={q.data.plans && q.data.plansGood / q.data.plans < 0.9 ? 'bad' : 'good'}
             />
             <Stat
@@ -299,7 +300,7 @@ export function OpsDashboard() {
               hint="propose + build, agent time only"
             />
             <Stat
-              label="Spend this month"
+              label="Planning spend this month"
               value={usd(q.data.spendMonthUsd)}
               hint={
                 q.data.spendCapUsd
@@ -664,7 +665,7 @@ export function OpsAlerts() {
   return (
     <OpsFrame
       title="SLO and alerts"
-      description="SLO: 90% of plans built within 60 s over a rolling hour, failures counting as misses. The alert fires on a failing SLO (3+ plans) or 2+ model errors in 10 min, and posts to Discord."
+      description="SLO: 90% of plans built and valid within 60 s over a rolling hour; failures, limit stops with no proposal and drafts that break a rule count as misses. Spend counts the planning agent only (companion scoring is not traced). The alert fires on a failing SLO (3+ plans) or 2+ model errors in 10 min, and posts to Discord."
     >
       <ErrorBox error={q.error} />
       {q.data && (

@@ -1,11 +1,16 @@
 // Metrics and the SLO, computed from the `spans` and `logs` tables on each
 // request: SQL selects the rows of the window, never a second counter.
 //
-// A plan is a run whose build phase ended in the window, or a run that failed
-// (a phase ended with a model error). Its time is the sum of its phase spans,
-// which is the agent's own budget: the user's time between the two
-// confirmations is not counted. A plan is good when it was built and took at
-// most 60 s; a failure is a miss.
+// A plan is one attempt to get a schedule (review on #64, points 6-9):
+// - each build: its time is the draft's propose plus that build, so a rebuild
+//   is a new plan and does not add up the earlier builds;
+// - a phase that failed (a model error) is a miss, and a retry after it is
+//   judged on its own;
+// - a propose that stopped with no proposal (a limit) is a miss: no build
+//   can follow it.
+// Times are the agent's own budget: the user's time between the two
+// confirmations is not counted. A plan is good when the schedule was built,
+// passed the validator (accepted) and took at most 60 s.
 import type { Db } from '../db.js';
 
 export const SLO = { target: 0.9, thresholdSeconds: 60, windowMinutes: 60, minPlans: 3 } as const;
@@ -16,6 +21,8 @@ export interface PlanOutcome {
   endedAt: string;
   ms: number;
   built: boolean;
+  /** The schedule passed the validator (not the best draft after a limit). */
+  accepted: boolean;
   failed: boolean;
   good: boolean;
 }
@@ -29,38 +36,41 @@ interface PhaseRow {
   attrs: string;
 }
 
-/** Plans whose last phase ended in [from, to). */
+/** Plans (attempts) that ended in [from, to), oldest first. */
 export function planOutcomes(db: Db, from: Date, to: Date): PlanOutcome[] {
   const rows = db
     .prepare(
       `SELECT run_id, name, ended_at, ms, ok, attrs FROM spans
-       WHERE kind = 'run' AND run_id IN (
-         SELECT run_id FROM spans WHERE kind = 'run' AND ended_at >= ? AND ended_at < ?
-           AND (name = 'build' OR ok = 0))
-       ORDER BY ended_at`,
+       WHERE kind = 'run' AND ended_at >= ? AND ended_at < ?
+         AND (name = 'build' OR ok = 0
+              OR (name = 'propose' AND json_extract(attrs, '$.result') = 0))
+       ORDER BY ended_at, id`,
     )
     .all(from.toISOString(), to.toISOString()) as unknown as PhaseRow[];
-  const byRun = new Map<string, PhaseRow[]>();
-  for (const r of rows) byRun.set(r.run_id, [...(byRun.get(r.run_id) ?? []), r]);
-  const out: PlanOutcome[] = [];
-  for (const [runId, phases] of byRun) {
-    const last = phases[phases.length - 1]!;
-    if (last.ended_at < from.toISOString() || last.ended_at >= to.toISOString()) continue;
-    const ms = phases.reduce((sum, p) => sum + p.ms, 0);
-    const failed = phases.some((p) => p.ok === 0);
-    const built = phases.some(
-      (p) => p.name === 'build' && (JSON.parse(p.attrs) as { built?: boolean }).built === true,
-    );
-    out.push({
-      runId,
-      endedAt: last.ended_at,
+  const proposeMs = db.prepare(
+    `SELECT ms FROM spans WHERE kind = 'run' AND name = 'propose' AND ok = 1
+       AND run_id = ? AND ended_at <= ? ORDER BY ended_at DESC LIMIT 1`,
+  );
+  return rows.map((r) => {
+    const attrs = JSON.parse(r.attrs) as { built?: boolean; accepted?: boolean };
+    const failed = r.ok === 0;
+    const isBuild = r.name === 'build';
+    const before = isBuild
+      ? ((proposeMs.get(r.run_id, r.ended_at) as { ms: number } | undefined)?.ms ?? 0)
+      : 0;
+    const ms = before + r.ms;
+    const built = isBuild && !failed && attrs.built === true;
+    const accepted = built && attrs.accepted === true;
+    return {
+      runId: r.run_id,
+      endedAt: r.ended_at,
       ms,
       built,
+      accepted,
       failed,
-      good: built && !failed && ms <= SLO.thresholdSeconds * 1000,
-    });
-  }
-  return out;
+      good: accepted && ms <= SLO.thresholdSeconds * 1000,
+    };
+  });
 }
 
 export function modelErrors(db: Db, from: Date, to: Date): number {
@@ -165,6 +175,8 @@ export function metrics(db: Db, now: Date, window: Window, spendCapUsd: number |
     to: to.toISOString(),
     plans: plans.length,
     plansGood: plans.filter((p) => p.good).length,
+    /** Built but still breaking a rule (the best draft after a limit). */
+    plansRejected: plans.filter((p) => p.built && !p.accepted).length,
     plansPerHour: plans.length / hours,
     planSeconds: { p50: percentile(seconds, 0.5), p90: percentile(seconds, 0.9) },
     toolCalls,
@@ -185,6 +197,8 @@ export function metrics(db: Db, now: Date, window: Window, spendCapUsd: number |
       ...range,
     ),
     spendMonthUsd,
+    /** Only the planning agent's model calls; companion scoring is not traced. */
+    spendScope: 'planning' as const,
     spendCapUsd,
     slo: sloStatus(db, now),
     hourly,
