@@ -232,7 +232,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
 
   /** The loop's run log goes to the file (onRunLog) and becomes child spans of the phase. */
   const agentDeps = (draftId: string, phaseSpanId: string) => {
-    const toSpans = spansFromRunLog(db, phaseSpanId, now);
+    const toSpans = spansFromRunLog(db, phaseSpanId, now, log);
     return {
       model: agent!.model,
       clock: agent!.clock ?? systemClock,
@@ -274,6 +274,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
       const attrs = {
         ...base,
         ...(phase === 'build' ? { built: out.result !== null } : {}),
+        result: out.result !== null,
         accepted: out.result !== null && out.problems.length === 0,
         limitReached: out.limitReached,
         problems: out.problems.length,
@@ -283,21 +284,29 @@ export function draftsRouter(deps: DraftsDeps): Router {
         costUsd: out.budget.costUsd,
       };
       const ms = budget.ms - msBefore;
-      recordSpan(db, { runId, spanId, kind: 'run', name: phase, startedAt, ms, ok: true, attrs });
+      recordSpan(
+        db,
+        { runId, spanId, kind: 'run', name: phase, startedAt, ms, ok: true, attrs },
+        log,
+      );
       log.info('agent.phase_finished', { phase, ms, ...attrs });
       return out;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      recordSpan(db, {
-        runId,
-        spanId,
-        kind: 'run',
-        name: phase,
-        startedAt,
-        ms: budget.ms - msBefore,
-        ok: false,
-        attrs: { ...base, error: 'model', message },
-      });
+      recordSpan(
+        db,
+        {
+          runId,
+          spanId,
+          kind: 'run',
+          name: phase,
+          startedAt,
+          ms: budget.ms - msBefore,
+          ok: false,
+          attrs: { ...base, error: 'model', message },
+        },
+        log,
+      );
       throw err;
     }
   };
@@ -617,27 +626,35 @@ export function draftsRouter(deps: DraftsDeps): Router {
     const saveStarted = now().getTime();
     const { validation, cost } = check(parsed.data, ctx);
     const rules = [...new Set(validation.violations.map((v) => v.rule))];
-    recordSpan(db, {
-      runId,
-      parentId: saveSpanId,
-      kind: 'validator',
-      name: 'validatePlan',
-      startedAt: saveStarted,
-      ms: now().getTime() - saveStarted,
-      ok: validation.ok && cost !== null,
-      attrs: { violations: validation.violations.length, rules },
-    });
-    const saveSpan = (ok: boolean, attrs: Record<string, unknown>) =>
-      recordSpan(db, {
+    recordSpan(
+      db,
+      {
         runId,
-        spanId: saveSpanId,
-        kind: 'save',
-        name: 'save',
+        parentId: saveSpanId,
+        kind: 'validator',
+        name: 'validatePlan',
         startedAt: saveStarted,
         ms: now().getTime() - saveStarted,
-        ok,
-        attrs: { userId: me, groupId: row.group_id, ...attrs },
-      });
+        ok: validation.ok && cost !== null,
+        attrs: { violations: validation.violations.length, rules },
+      },
+      log,
+    );
+    const saveSpan = (ok: boolean, attrs: Record<string, unknown>) =>
+      recordSpan(
+        db,
+        {
+          runId,
+          spanId: saveSpanId,
+          kind: 'save',
+          name: 'save',
+          startedAt: saveStarted,
+          ms: now().getTime() - saveStarted,
+          ok,
+          attrs: { userId: me, groupId: row.group_id, ...attrs },
+        },
+        log,
+      );
     if (!validation.ok || !cost) {
       saveSpan(false, { blocked: true, violations: validation.violations.length });
       log.info('plan.save_blocked', {

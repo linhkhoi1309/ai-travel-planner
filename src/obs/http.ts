@@ -1,7 +1,9 @@
 // Every request runs in its own log context with a new request id, sent back
 // as X-Request-Id. When an API request ends, one `http.request` line records
 // the route pattern (never the raw path, which can hold an invite token), the
-// status, the time and the caller's user id.
+// status, the time and the caller's user id. A request the client gave up
+// on (the tab closed during a slow build) is logged when the socket closes,
+// with aborted: true.
 import { randomBytes } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { logContext, withContext } from './context.js';
@@ -17,7 +19,10 @@ export function requestContext(log: Logger): RequestHandler {
         // A listener runs outside this context; take the store (with the run
         // id a route may have set since) back in with it.
         const ctx = logContext();
-        res.on('finish', () => {
+        let logged = false;
+        const done = (aborted: boolean) => {
+          if (logged) return;
+          logged = true;
           withContext(ctx, () => {
             const user = res.locals.user as { id?: number } | undefined;
             const route = req.route as { path?: unknown } | undefined;
@@ -27,9 +32,12 @@ export function requestContext(log: Logger): RequestHandler {
               status: res.statusCode,
               ms: Number((process.hrtime.bigint() - started) / 1_000_000n),
               ...(user?.id !== undefined ? { userId: user.id } : {}),
+              ...(aborted ? { aborted: true } : {}),
             });
           });
-        });
+        };
+        res.on('finish', () => done(false));
+        res.on('close', () => done(!res.writableFinished));
       }
       next();
     });

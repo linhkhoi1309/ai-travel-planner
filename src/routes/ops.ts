@@ -85,17 +85,19 @@ export function opsRouter({ db, sessions, now, spendCapUsd }: OpsDeps): Router {
            MAX(CASE WHEN kind = 'run' THEN json_extract(attrs, '$.groupId') END) AS groupId
          FROM spans
          WHERE ended_at >= ? AND started_at < ?
+           AND (? IS NULL OR run_id IN (SELECT value FROM json_each(?)))
          GROUP BY run_id ORDER BY startedAt DESC LIMIT 200`,
       )
-      .all(from, to) as Record<string, unknown>[];
-    const runs = rows
-      .filter((r) => runIds === null || runIds.includes(r.runId as string))
-      .map((r) => ({
-        ...r,
-        ok: r.ok === 1,
-        built: r.built === 1,
-        saved: r.saved === 1,
-      }));
+      .all(from, to, runIds && JSON.stringify(runIds), runIds && JSON.stringify(runIds)) as Record<
+      string,
+      unknown
+    >[];
+    const runs = rows.map((r) => ({
+      ...r,
+      ok: r.ok === 1,
+      built: r.built === 1,
+      saved: r.saved === 1,
+    }));
     res.json({ runs });
   });
 
