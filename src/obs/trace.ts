@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import type { RunLogRecord } from '../agent/loop.js';
 import type { Db } from '../db.js';
-import { safeFields } from './log.js';
+import { safeFields, stdoutLogger, type Logger } from './log.js';
 
 export type SpanKind = 'run' | 'model' | 'tool' | 'repair' | 'validator' | 'save';
 
@@ -38,9 +38,21 @@ export interface Span {
 
 export const newSpanId = (): string => randomBytes(8).toString('hex');
 
-/** Stores one span; returns its id. */
-export function recordSpan(db: Db, span: SpanInput): string {
+/**
+ * Stores one span; returns its id. A span that cannot be written (a busy or
+ * full database) is logged and dropped: tracing never fails the request.
+ */
+export function recordSpan(db: Db, span: SpanInput, log: Logger = stdoutLogger): string {
   const spanId = span.spanId ?? newSpanId();
+  try {
+    insertSpan(db, spanId, span);
+  } catch (err) {
+    log.error('trace.write_failed', { kind: span.kind, runId: span.runId, error: err });
+  }
+  return spanId;
+}
+
+function insertSpan(db: Db, spanId: string, span: SpanInput): void {
   db.prepare(
     `INSERT INTO spans (run_id, span_id, parent_id, kind, name, started_at, ended_at, ms, ok, attrs)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -56,7 +68,6 @@ export function recordSpan(db: Db, span: SpanInput): string {
     span.ok ? 1 : 0,
     JSON.stringify(safeFields(span.attrs)),
   );
-  return spanId;
 }
 
 interface SpanRow {
@@ -97,55 +108,69 @@ export function spansFromRunLog(
   db: Db,
   parentId: string,
   now: () => Date,
+  log?: Logger,
 ): (record: RunLogRecord) => void {
   return (record) => {
     const end = now().getTime();
     switch (record.type) {
       case 'model':
-        recordSpan(db, {
-          runId: record.runId,
-          parentId,
-          kind: 'model',
-          name: `model ${record.seq}`,
-          startedAt: end - record.ms,
-          ms: record.ms,
-          ok: true,
-          attrs: {
-            phase: record.phase,
-            inputTokens: record.inputTokens,
-            outputTokens: record.outputTokens,
-            costUsd: record.costUsd,
+        recordSpan(
+          db,
+          {
+            runId: record.runId,
+            parentId,
+            kind: 'model',
+            name: `model ${record.seq}`,
+            startedAt: end - record.ms,
+            ms: record.ms,
+            ok: true,
+            attrs: {
+              phase: record.phase,
+              inputTokens: record.inputTokens,
+              outputTokens: record.outputTokens,
+              costUsd: record.costUsd,
+            },
           },
-        });
+          log,
+        );
         return;
       case 'tool':
-        recordSpan(db, {
-          runId: record.runId,
-          parentId,
-          kind: 'tool',
-          name: record.tool,
-          startedAt: end - record.ms,
-          ms: record.ms,
-          ok: record.ok,
-          attrs: {
-            phase: record.phase,
-            seq: record.seq,
-            structureOk: record.ok,
-            ...(record.error ? { error: record.error } : {}),
+        recordSpan(
+          db,
+          {
+            runId: record.runId,
+            parentId,
+            kind: 'tool',
+            name: record.tool,
+            startedAt: end - record.ms,
+            ms: record.ms,
+            ok: record.ok,
+            attrs: {
+              phase: record.phase,
+              seq: record.seq,
+              structureOk: record.ok,
+              ...(record.error ? { error: record.error } : {}),
+            },
           },
-        });
+          log,
+        );
         return;
       case 'repair':
-        recordSpan(db, {
-          runId: record.runId,
-          parentId,
-          kind: 'repair',
-          name: `repair ${record.round}`,
-          startedAt: end,
-          ms: 0,
-          ok: false,
-          attrs: { phase: record.phase, round: record.round, problems: record.problems },
-        });
+        recordSpan(
+          db,
+          {
+            runId: record.runId,
+            parentId,
+            kind: 'repair',
+            name: `repair ${record.round}`,
+            startedAt: end,
+            ms: 0,
+            ok: false,
+            // A count only: the validator's text names members and their limits.
+            attrs: { phase: record.phase, round: record.round, problems: record.problems.length },
+          },
+          log,
+        );
         return;
       default:
         // Prompts stay in the run log file; a limit is an attribute of the run span.

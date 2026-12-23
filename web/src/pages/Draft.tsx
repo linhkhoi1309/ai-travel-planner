@@ -337,6 +337,9 @@ export function DraftPage({ id }: { id: string }) {
       },
     ];
     setStops(next);
+    // Unsaved until the check accepts it: if the PATCH is refused, Save sends
+    // it again (and is refused too) instead of saving without the new stop.
+    setDirty(true);
     // Checked at once, so the new place's menu and the rules show.
     void run('Checking your changes…', async () =>
       show(await api<Draft>('PATCH', `/v1/drafts/${id}`, { schedule: { stops: next } })),
@@ -544,10 +547,12 @@ export function DraftPage({ id }: { id: string }) {
                           draggable
                           onDragStart={() => setDragFrom(i)}
                           onDragOver={(e) => e.preventDefault()}
-                          onDrop={() => {
+                          onDrop={(e) => {
+                            e.preventDefault();
                             if (dragFrom !== null) move(dragFrom, i);
                             setDragFrom(null);
                           }}
+                          onDragEnd={() => setDragFrom(null)}
                           className={cn(dragFrom === i && 'opacity-50')}
                         >
                           <Td className="w-8 cursor-grab text-muted-foreground">

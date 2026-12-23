@@ -2,7 +2,9 @@
 // when the SLO fails (under 90% of at least 3 plans in the last hour built
 // within 60 s) or when 2+ model errors happen in 10 minutes, and resolves when
 // that stops. Each change writes one `alerts` row and one notification
-// (Discord); a rule that stays firing notifies once.
+// (Discord); a rule that stays firing notifies once. A firing message that
+// could not be sent is sent again on the next check. With no channel
+// (notify: null) nothing is sent and nothing is counted as notified.
 import type { Db } from '../db.js';
 import type { Logger } from './log.js';
 import { MODEL_ERRORS, SLO, modelErrors, sloStatus } from './metrics.js';
@@ -21,13 +23,17 @@ export type Notify = (text: string) => Promise<void>;
 export interface AlerterOptions {
   db: Db;
   now: () => Date;
-  notify: Notify;
+  /** null: no channel is set up; the history still records each change. */
+  notify: Notify | null;
   log?: Logger | undefined;
 }
 
 interface OpenAlert {
   id: number;
   rule: AlertRule;
+  fired_at: string;
+  detail: string;
+  notified: number;
 }
 
 export function createAlerter({ db, now, notify, log }: AlerterOptions) {
@@ -44,7 +50,7 @@ export function createAlerter({ db, now, notify, log }: AlerterOptions) {
         detail:
           slo.ratio === null
             ? 'no plans in the last hour'
-            : `${slo.good}/${slo.plans} plans built within ${SLO.thresholdSeconds} s in the last ${SLO.windowMinutes} min (${Math.round(slo.ratio * 100)}%, target ${SLO.target * 100}%)`,
+            : `${slo.good}/${slo.plans} valid plans built within ${SLO.thresholdSeconds} s in the last ${SLO.windowMinutes} min (${Math.round(slo.ratio * 100)}%, target ${SLO.target * 100}%)`,
       },
       model_errors: {
         failing: errors >= MODEL_ERRORS.count,
@@ -54,7 +60,8 @@ export function createAlerter({ db, now, notify, log }: AlerterOptions) {
   };
 
   const send = async (id: number, change: AlertChange) => {
-    const title = change.rule === 'slo' ? 'SLO: plans within 60 s' : 'Model errors';
+    if (!notify) return;
+    const title = change.rule === 'slo' ? 'SLO: valid plans within 60 s' : 'Model errors';
     const text = `[atp-web] ${change.status === 'firing' ? 'FIRING' : 'RESOLVED'}: ${title}, ${change.detail} (${change.at})`;
     try {
       await notify(text);
@@ -71,7 +78,9 @@ export function createAlerter({ db, now, notify, log }: AlerterOptions) {
       const at = now();
       const state = evaluate(at);
       const open = db
-        .prepare('SELECT id, rule FROM alerts WHERE resolved_at IS NULL')
+        .prepare(
+          'SELECT id, rule, fired_at, detail, notified FROM alerts WHERE resolved_at IS NULL',
+        )
         .all() as unknown as OpenAlert[];
       const changes: AlertChange[] = [];
       for (const rule of ['slo', 'model_errors'] as const) {
@@ -91,6 +100,14 @@ export function createAlerter({ db, now, notify, log }: AlerterOptions) {
           log?.info('alert.resolved', { rule, detail, alertId: current.id });
           await send(current.id, change);
           changes.push(change);
+        } else if (failing && current && current.notified === 0) {
+          // The firing message did not go out last time: try it again.
+          await send(current.id, {
+            rule,
+            status: 'firing',
+            at: current.fired_at,
+            detail: current.detail,
+          });
         }
       }
       return changes;

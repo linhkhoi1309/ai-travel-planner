@@ -33,6 +33,7 @@ interface Metrics {
   window: '24h' | '7d';
   plans: number;
   plansGood: number;
+  plansRejected: number;
   plansPerHour: number;
   planSeconds: { p50: number | null; p90: number | null };
   toolCalls: number;
@@ -290,7 +291,7 @@ export function OpsDashboard() {
             <Stat
               label="Within 60 s"
               value={pct(q.data.plans ? q.data.plansGood / q.data.plans : null)}
-              hint={`${q.data.plansGood}/${q.data.plans}, failures count as misses`}
+              hint={`${q.data.plansGood}/${q.data.plans}; failures and ${q.data.plansRejected} rejected count as misses`}
               tone={q.data.plans && q.data.plansGood / q.data.plans < 0.9 ? 'bad' : 'good'}
             />
             <Stat
@@ -299,7 +300,7 @@ export function OpsDashboard() {
               hint="propose + build, agent time only"
             />
             <Stat
-              label="Spend this month"
+              label="Planning spend this month"
               value={usd(q.data.spendMonthUsd)}
               hint={
                 q.data.spendCapUsd
@@ -664,7 +665,7 @@ export function OpsAlerts() {
   return (
     <OpsFrame
       title="SLO and alerts"
-      description="SLO: 90% of plans built within 60 s over a rolling hour, failures counting as misses. The alert fires on a failing SLO (3+ plans) or 2+ model errors in 10 min, and posts to Discord."
+      description="SLO: 90% of plans built and valid within 60 s over a rolling hour; failures, limit stops with no proposal and drafts that break a rule count as misses. Spend counts the planning agent only (companion scoring is not traced). The alert fires on a failing SLO (3+ plans) or 2+ model errors in 10 min, and posts to Discord."
     >
       <ErrorBox error={q.error} />
       {q.data && (
@@ -780,6 +781,8 @@ interface PlanSession {
   edits: number;
   violationsBlocked: number;
   saved: boolean;
+  /** An agent attempt whose propose failed (its draft is gone). */
+  failed: boolean;
   seconds: number | null;
 }
 
@@ -806,9 +809,9 @@ export function OpsPlans() {
   return (
     <OpsFrame
       title="Plans, agent and manual"
-      description="From the request (plan.opened) to Save (plan.saved), as the person lived it, waits for the model included."
+      description="From the request (plan.opened) to Save (plan.saved), as the person lived it, waits for the model included. An edit is one change sent to be checked, the same in both modes. Agent attempts that failed are listed and count in the failed figure; a retry starts a new clock."
     >
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="Median, agent" value={agent === null ? '–' : secs(agent * 1000)} />
         <Stat label="Median, manual" value={manual === null ? '–' : secs(manual * 1000)} />
         <Stat
@@ -817,6 +820,10 @@ export function OpsPlans() {
           hint="medians over all saved plans; the write-up pairs them per request"
         />
         <Stat label="Saved plans" value={(q.data?.sessions ?? []).filter((s) => s.saved).length} />
+        <Stat
+          label="Failed agent attempts"
+          value={(q.data?.sessions ?? []).filter((s) => s.failed).length}
+        />
       </div>
       <div className="mb-4">
         <Select
@@ -864,7 +871,13 @@ export function OpsPlans() {
                   </Link>
                 </Td>
                 <Td className="text-right tabular-nums">
-                  {s.seconds === null ? <Badge>not saved</Badge> : secs(s.seconds * 1000)}
+                  {s.failed ? (
+                    <Badge tone="destructive">failed</Badge>
+                  ) : s.seconds === null ? (
+                    <Badge>not saved</Badge>
+                  ) : (
+                    secs(s.seconds * 1000)
+                  )}
                 </Td>
                 <Td className="text-right tabular-nums">{s.edits}</Td>
                 <Td className="text-right tabular-nums">{s.violationsBlocked}</Td>

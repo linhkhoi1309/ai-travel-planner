@@ -104,6 +104,64 @@ const MIGRATIONS: string[] = [
      UNIQUE (user_id, place_id)
    );
    CREATE INDEX reviews_place ON reviews (place_id);`,
+  `-- PA#5 part 9: posts. A promotion (business accounts only) is pending until
+   -- an admin approves it. The agent never reads these tables.
+   CREATE TABLE posts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL CHECK (kind IN ('moment', 'promo')),
+     status TEXT NOT NULL CHECK (status IN ('published', 'pending', 'approved', 'rejected')),
+     text TEXT NOT NULL,
+     place_id TEXT,
+     created_at TEXT NOT NULL,
+     reviewed_by INTEGER REFERENCES users(id),
+     reviewed_at TEXT
+   );
+   CREATE INDEX posts_status ON posts (status, created_at);
+   CREATE TABLE post_likes (
+     post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     PRIMARY KEY (post_id, user_id)
+   );
+   CREATE TABLE post_comments (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX post_comments_post ON post_comments (post_id, id);`,
+  `-- PA#5 part 10: travel companions. A score is cached per pair (user_a <
+   -- user_b) and the two interest lists it was made from.
+   CREATE TABLE companion_profiles (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     opt_in INTEGER NOT NULL DEFAULT 0,
+     updated_at TEXT NOT NULL
+   );
+   CREATE TABLE user_blocks (
+     blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL,
+     PRIMARY KEY (blocker_id, blocked_id)
+   );
+   CREATE TABLE user_reports (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     reported_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     reason TEXT NOT NULL,
+     note TEXT NOT NULL DEFAULT '',
+     created_at TEXT NOT NULL
+   );
+   CREATE TABLE companion_scores (
+     user_a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     user_b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     interests_key TEXT NOT NULL,
+     score INTEGER NOT NULL,
+     reason TEXT NOT NULL,
+     source TEXT NOT NULL CHECK (source IN ('model', 'fallback')),
+     created_at TEXT NOT NULL,
+     PRIMARY KEY (user_a, user_b)
+   );`,
   `-- PA#5 criterion 3: log lines, spans of agent runs, and the alert history
    -- (src/obs). No names or emails: ids and counts only.
    CREATE TABLE logs (

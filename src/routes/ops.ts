@@ -86,17 +86,22 @@ export function opsRouter({ db, sessions, now, spendCapUsd }: OpsDeps): Router {
            MAX(CASE WHEN kind = 'run' THEN json_extract(attrs, '$.groupId') END) AS groupId
          FROM spans
          WHERE ended_at >= ? AND started_at < ?
-         GROUP BY run_id ORDER BY startedAt DESC LIMIT 200`,
+           AND (? IS NULL OR run_id IN (SELECT value FROM json_each(?)))
+         GROUP BY run_id
+         -- Agent runs only: a manual plan's Save also writes spans.
+         HAVING SUM(kind = 'run') > 0
+         ORDER BY startedAt DESC LIMIT 200`,
       )
-      .all(from, to) as Record<string, unknown>[];
-    const runs = rows
-      .filter((r) => runIds === null || runIds.includes(r.runId as string))
-      .map((r) => ({
-        ...r,
-        ok: r.ok === 1,
-        built: r.built === 1,
-        saved: r.saved === 1,
-      }));
+      .all(from, to, runIds && JSON.stringify(runIds), runIds && JSON.stringify(runIds)) as Record<
+      string,
+      unknown
+    >[];
+    const runs = rows.map((r) => ({
+      ...r,
+      ok: r.ok === 1,
+      built: r.built === 1,
+      saved: r.saved === 1,
+    }));
     res.json({ runs });
   });
 
@@ -144,22 +149,33 @@ export function opsRouter({ db, sessions, now, spendCapUsd }: OpsDeps): Router {
     res.json(metrics(db, now(), w as Window, spendCapUsd));
   });
 
-  // One row per draft: when it was opened, when (if) it was saved, the
-  // seconds between, the hand edits and the saves the validator blocked. The
+  // One row per plan opened: when, when (if) it was saved, the seconds
+  // between, the edits and the saves the validator blocked. An agent attempt
+  // whose propose failed deletes its draft; it comes from its plan.opened line
+  // instead, marked failed, so failures are not lost from the comparison. The
   // person is a user id; the names stay out (trap 2).
   router.get('/v1/ops/plan-sessions', ops, (_req, res) => {
     const rows = db
       .prepare(
-        `SELECT 'run_' || d.id AS runId, d.mode, d.owner_id AS userId, d.group_id AS groupId,
-           json_extract(d.request, '$.date') AS date, d.created_at AS openedAt,
-           p.saved_at AS savedAt, p.id AS planId, d.edits, d.violations_blocked AS violationsBlocked
-         FROM drafts d LEFT JOIN plans p ON p.draft_id = d.id
-         ORDER BY d.created_at DESC LIMIT 500`,
+        `SELECT * FROM (
+           SELECT 'run_' || d.id AS runId, d.mode, d.owner_id AS userId, d.group_id AS groupId,
+             json_extract(d.request, '$.date') AS date, d.created_at AS openedAt,
+             p.saved_at AS savedAt, p.id AS planId, d.edits,
+             d.violations_blocked AS violationsBlocked, 0 AS failed
+           FROM drafts d LEFT JOIN plans p ON p.draft_id = d.id
+           UNION ALL
+           SELECT l.run_id, json_extract(l.fields, '$.mode'), json_extract(l.fields, '$.person'),
+             json_extract(l.fields, '$.groupId'), NULL, l.time, NULL, NULL, 0, 0, 1
+           FROM logs l
+           WHERE l.event = 'plan.opened'
+             AND json_extract(l.fields, '$.draftId') NOT IN (SELECT id FROM drafts))
+         ORDER BY openedAt DESC LIMIT 500`,
       )
-      .all() as { openedAt: string; savedAt: string | null }[];
+      .all() as { openedAt: string; savedAt: string | null; failed: number }[];
     res.json({
       sessions: rows.map((r) => ({
         ...r,
+        failed: r.failed === 1,
         saved: r.savedAt !== null,
         seconds: r.savedAt ? (Date.parse(r.savedAt) - Date.parse(r.openedAt)) / 1000 : null,
       })),

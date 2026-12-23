@@ -236,7 +236,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
 
   /** The loop's run log goes to the file (onRunLog) and becomes child spans of the phase. */
   const agentDeps = (draftId: string, phaseSpanId: string) => {
-    const toSpans = spansFromRunLog(db, phaseSpanId, now);
+    const toSpans = spansFromRunLog(db, phaseSpanId, now, log);
     return {
       model: agent!.model,
       clock: agent!.clock ?? systemClock,
@@ -278,6 +278,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
       const attrs = {
         ...base,
         ...(phase === 'build' ? { built: out.result !== null } : {}),
+        result: out.result !== null,
         accepted: out.result !== null && out.problems.length === 0,
         limitReached: out.limitReached,
         problems: out.problems.length,
@@ -287,21 +288,29 @@ export function draftsRouter(deps: DraftsDeps): Router {
         costUsd: out.budget.costUsd,
       };
       const ms = budget.ms - msBefore;
-      recordSpan(db, { runId, spanId, kind: 'run', name: phase, startedAt, ms, ok: true, attrs });
+      recordSpan(
+        db,
+        { runId, spanId, kind: 'run', name: phase, startedAt, ms, ok: true, attrs },
+        log,
+      );
       log.info('agent.phase_finished', { phase, ms, ...attrs });
       return out;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      recordSpan(db, {
-        runId,
-        spanId,
-        kind: 'run',
-        name: phase,
-        startedAt,
-        ms: budget.ms - msBefore,
-        ok: false,
-        attrs: { ...base, error: 'model', message },
-      });
+      recordSpan(
+        db,
+        {
+          runId,
+          spanId,
+          kind: 'run',
+          name: phase,
+          startedAt,
+          ms: budget.ms - msBefore,
+          ok: false,
+          attrs: { ...base, error: 'model', message },
+        },
+        log,
+      );
       throw err;
     }
   };
@@ -344,6 +353,8 @@ export function draftsRouter(deps: DraftsDeps): Router {
       return;
     }
     const { date, start, end } = parsed.data;
+    // The forecast first: if it is down, no draft and no plan.opened are left.
+    const ctx = await contextFor(groupId, me);
     const id = randomBytes(16).toString('hex');
     const at = now().toISOString();
     db.prepare(
@@ -359,7 +370,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
       at,
     );
     planOpened('manual', id, groupId, me);
-    res.status(201).json(view(reload(id), await contextFor(groupId, me)));
+    res.status(201).json(view(reload(id), ctx));
   });
 
   router.post('/v1/groups/:groupId/agent/propose', auth, json, async (req, res) => {
@@ -627,15 +638,19 @@ export function draftsRouter(deps: DraftsDeps): Router {
       });
       return;
     }
+    // An edit is one change sent to be checked (one PATCH), the same in both
+    // modes; once the plan is saved, later PATCHes are not counted.
     db.prepare(
-      `UPDATE drafts SET status = 'built', schedule = ?, edits = edits + 1, updated_at = ?
+      `UPDATE drafts SET status = 'built', schedule = ?, updated_at = ?,
+         edits = edits + (CASE WHEN EXISTS (SELECT 1 FROM plans WHERE draft_id = drafts.id)
+                               THEN 0 ELSE 1 END)
        WHERE id = ?`,
     ).run(JSON.stringify(parsed.data.schedule), now().toISOString(), row.id);
     setRunId(`run_${row.id}`);
     log.info('plan.edit', {
       mode: row.mode,
       draftId: row.id,
-      edits: row.edits + 1,
+      edits: reload(row.id).edits,
       stops: parsed.data.schedule.stops.length,
     });
     const shown = view(reload(row.id), await contextFor(row.group_id, me));
@@ -679,27 +694,35 @@ export function draftsRouter(deps: DraftsDeps): Router {
     const saveStarted = now().getTime();
     const { validation, cost } = check(parsed.data, ctx);
     const rules = [...new Set(validation.violations.map((v) => v.rule))];
-    recordSpan(db, {
-      runId,
-      parentId: saveSpanId,
-      kind: 'validator',
-      name: 'validatePlan',
-      startedAt: saveStarted,
-      ms: now().getTime() - saveStarted,
-      ok: validation.ok && cost !== null,
-      attrs: { violations: validation.violations.length, rules },
-    });
-    const saveSpan = (ok: boolean, attrs: Record<string, unknown>) =>
-      recordSpan(db, {
+    recordSpan(
+      db,
+      {
         runId,
-        spanId: saveSpanId,
-        kind: 'save',
-        name: 'save',
+        parentId: saveSpanId,
+        kind: 'validator',
+        name: 'validatePlan',
         startedAt: saveStarted,
         ms: now().getTime() - saveStarted,
-        ok,
-        attrs: { userId: me, groupId: row.group_id, ...attrs },
-      });
+        ok: validation.ok && cost !== null,
+        attrs: { violations: validation.violations.length, rules },
+      },
+      log,
+    );
+    const saveSpan = (ok: boolean, attrs: Record<string, unknown>) =>
+      recordSpan(
+        db,
+        {
+          runId,
+          spanId: saveSpanId,
+          kind: 'save',
+          name: 'save',
+          startedAt: saveStarted,
+          ms: now().getTime() - saveStarted,
+          ok,
+          attrs: { userId: me, groupId: row.group_id, ...attrs },
+        },
+        log,
+      );
     if (!validation.ok || !cost) {
       saveSpan(false, { blocked: true, violations: validation.violations.length });
       db.prepare('UPDATE drafts SET violations_blocked = violations_blocked + 1 WHERE id = ?').run(
