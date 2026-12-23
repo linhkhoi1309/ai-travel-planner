@@ -216,3 +216,36 @@ export function vietnamNow(): { weekday: Weekday; time: string; date: string } {
   const time = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
   return { weekday, time, date: d.toISOString().slice(0, 10) };
 }
+
+/** A post in the feed (GET /v1/posts). */
+export interface Post {
+  id: number;
+  author: string;
+  authorRole: Role;
+  kind: 'moment' | 'promo';
+  status: 'published' | 'pending' | 'approved' | 'rejected';
+  text: string;
+  placeId: string | null;
+  placeName: string | null;
+  createdAt: string;
+  likes: number;
+  likedByMe: boolean;
+  comments: number;
+}
+
+export interface PostComment {
+  id: number;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+/** Another opted-in traveller (GET /v1/companions). */
+export interface CompanionMatch {
+  userId: number;
+  name: string;
+  interests: string[];
+  score: number;
+  reason: string;
+  source: 'model' | 'fallback';
+}
