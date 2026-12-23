@@ -27,6 +27,15 @@ const ModerationPage = lazy(() =>
 const CompanionsPage = lazy(() =>
   import('./pages/Companions').then((m) => ({ default: m.CompanionsPage })),
 );
+const ReportsPage = lazy(() => import('./pages/Reports').then((m) => ({ default: m.ReportsPage })));
+const ops = () => import('./pages/Ops');
+const OpsDashboard = lazy(() => ops().then((m) => ({ default: m.OpsDashboard })));
+const OpsRuns = lazy(() => ops().then((m) => ({ default: m.OpsRuns })));
+const OpsRun = lazy(() => ops().then((m) => ({ default: m.OpsRun })));
+const OpsAlerts = lazy(() => ops().then((m) => ({ default: m.OpsAlerts })));
+const OpsLogs = lazy(() => ops().then((m) => ({ default: m.OpsLogs })));
+const OpsPlans = lazy(() => ops().then((m) => ({ default: m.OpsPlans })));
+const PlanPage = lazy(() => import('./pages/Plan').then((m) => ({ default: m.PlanPage })));
 const ProfilePage = lazy(() => import('./pages/Profile').then((m) => ({ default: m.ProfilePage })));
 
 export { useMe };
@@ -51,6 +60,9 @@ export function App() {
   let page: ReactNode;
   let m: Record<string, string> | null;
   const needUser = (node: ReactNode) => (user ? node : <AuthPage onSignedIn={onSignedIn} />);
+  // Operations: admin and observer only (the API answers 403 to the rest too).
+  const needOps = (node: ReactNode) =>
+    needUser(user && (user.role === 'admin' || user.role === 'observer') ? node : <NotFoundPage />);
 
   if (user === undefined) page = <PageSkeleton />;
   else if (match('/', path)) page = <SearchPage />;
@@ -61,10 +73,18 @@ export function App() {
   else if (match('/posts', path)) page = needUser(<PostsPage />);
   else if (match('/admin', path)) page = needUser(<ModerationPage />);
   else if (match('/companions', path)) page = needUser(<CompanionsPage />);
+  else if (match('/reports', path)) page = needUser(<ReportsPage />);
   else if (match('/groups', path)) page = needUser(<GroupsPage />);
   else if ((m = match('/groups/:id', path))) page = needUser(<GroupPage id={Number(m.id)} />);
   else if ((m = match('/join/:token', path))) page = needUser(<JoinPage token={m.token!} />);
   else if ((m = match('/drafts/:id', path))) page = needUser(<DraftPage id={m.id!} />);
+  else if ((m = match('/plans/:id', path))) page = needUser(<PlanPage id={Number(m.id)} />);
+  else if (match('/ops', path)) page = needOps(<OpsDashboard />);
+  else if (match('/ops/runs', path)) page = needOps(<OpsRuns />);
+  else if ((m = match('/ops/runs/:id', path))) page = needOps(<OpsRun runId={m.id!} />);
+  else if (match('/ops/alerts', path)) page = needOps(<OpsAlerts />);
+  else if (match('/ops/logs', path)) page = needOps(<OpsLogs />);
+  else if (match('/ops/plans', path)) page = needOps(<OpsPlans />);
   else page = <NotFoundPage />;
 
   return (

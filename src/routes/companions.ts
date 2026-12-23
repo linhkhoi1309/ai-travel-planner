@@ -16,6 +16,7 @@ import { currentUser, requireRole, requireUser } from '../auth/middleware.js';
 import type { Sessions } from '../auth/sessions.js';
 import { overlapScore, scoreMatch, type MatchScore } from '../companions/score.js';
 import type { Db } from '../db.js';
+import { silentLogger, type Logger } from '../obs/log.js';
 import { sendProblem, zodFieldErrors } from '../problem.js';
 
 const OptIn = z.object({ optIn: z.boolean() });
@@ -32,9 +33,16 @@ export interface CompanionsDeps {
   sessions: Sessions;
   model: ModelClient | undefined;
   now: () => Date;
+  log?: Logger | undefined;
 }
 
-export function companionsRouter({ db, sessions, model, now }: CompanionsDeps): Router {
+export function companionsRouter({
+  db,
+  sessions,
+  model,
+  now,
+  log = silentLogger,
+}: CompanionsDeps): Router {
   const router = Router();
   const auth = requireUser(sessions);
   const admin = requireRole(sessions, 'admin');
@@ -70,7 +78,13 @@ export function companionsRouter({ db, sessions, model, now }: CompanionsDeps): 
       )
       .get(a, b, key) as MatchScore | undefined;
     if (cached) return cached;
-    const fresh = ia.length || ib.length ? await scoreMatch(model, ia, ib) : overlapScore(ia, ib);
+    const fresh =
+      ia.length || ib.length
+        ? await scoreMatch(model, ia, ib, (usage) =>
+            // Counted in the month's spend (src/obs/metrics.ts).
+            log.info('companion.model_call', { model: model?.model, ...usage }),
+          )
+        : overlapScore(ia, ib);
     if (fresh.source === 'fallback') return fresh;
     db.prepare(
       `INSERT INTO companion_scores (user_a, user_b, interests_key, score, reason, source, created_at)

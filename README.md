@@ -87,6 +87,10 @@ While working on the screens, `npm run dev:web` serves them with hot reload on h
 
 Save runs the validator (V1–V5) on the stored schedule, with the caps as they are at Save, and answers `422 plan-invalid` with `violations[{rule, stop, detail}]`. Saving the same draft twice returns the same `planId`.
 
+**Manual mode (PA#5):** `POST /v1/groups/:id/manual {date, start, end}` opens a draft with `mode: "manual"` and no model call. It is edited with the same `PATCH /v1/drafts/:id` and saved with the same `POST /v1/drafts/:id/save`, so the same validator decides; `build` and `confirm-places` answer `409 manual-draft`. Both modes log `plan.opened` (when the request is sent), `plan.edit` and `plan.validate` (each hand edit), `plan.save_blocked` and `plan.saved` (with `edits`, `violationsBlocked` and `seconds` since opened), all with the draft's run id. `GET /v1/ops/plan-sessions` (admin, observer) lists them per mode.
+
+**Editing together (PA#5):** `GET /v1/plans/:id` (the group's members) returns a saved plan with its `version`, also as the `ETag`. `PATCH /v1/plans/:id {schedule}` needs `If-Match: "<version>"` (`428 precondition-required` without). A stale version answers `409 plan-conflict` with `current`, the plan as it is now; the write is conditional on the version, so two edits racing on one version cannot both win. Every edit runs the validator with the caps as they are now (`422 plan-invalid`, plan unchanged). The plan page asks again every 5 seconds, shows a banner when someone saves while you edit, and on a 409 shows their version next to yours with the differences: **Keep theirs** or **Re-apply mine** (checked again).
+
 ## Place data
 
 We use the class's shared place data as the product owners publish it in their repository, [DuyITLOR/ai-travel-planner `data/`](https://github.com/DuyITLOR/ai-travel-planner/tree/main/data), at commit **`50d277c`** (December 9, 2026; places checked on 24/11/2026): 150 places, 602 menu items and the motorbike travel-time matrix. This is the version `travel-eval/dev-set/README.md` names. The files are in [`data/`](data/), copied **byte for byte** and never edited. `.gitattributes` turns off line-ending conversion for them, and prettier and eslint skip them. Its own README (in Vietnamese) is [`data/README.md`](data/README.md).
@@ -158,6 +162,16 @@ node travel-eval/eval.mjs --data <data folder> --requests <requests.jsonl> \
 - New dates and rain: a date inside the 7-day window counting `asOf` as day 1 gets the rain rule from `weather.json`; a date outside it, or missing from the file, gets no rain rule, as in `eval.mjs`.
 
 Checked on 2026-12-16 from a fresh clone of `main` at `f6435b1`, in a path with spaces, with no `.env` and only `marking.env`: three requests in January 2027 on a `weather.json` we made up (h1 with 65–90% rain from 10:00 to 13:59 and outdoor interests, h2 over two days with the second outside the window, h3 on a date missing from the file), 3 of 3 valid, `eval.mjs` PASS, 15 of 15 tool calls well formed, p90 42.5 s, 1 min 39 s in all, $0.026.
+
+## Observability (PA#5)
+
+Built in, in the app's own SQLite, with no third-party service (`src/obs/`):
+
+- **Logs.** One JSON line per event to stdout (Railway's logs) and the `logs` table: `{level, time, service: "atp-web", requestId, runId, userId, event, ...fields}`. Every response carries its request id in `X-Request-Id`; each API request leaves one `http.request` line with the route pattern, status and time. Fields named like a name, email, password, token or key are dropped, and emails and model keys inside values are masked; `tests/obs.test.ts` runs a whole plan and finds none of the test users' names or emails in any line or span.
+- **Traces.** The `spans` table: a `run` span per agent phase (propose, build), with a span per model call (tokens, cost), tool call (`structureOk`) and repair under it, taken from the loop's own run log, so nothing is counted twice; Save adds a `save` span with its `validator` span. A plan's run id is `run_<draftId>`.
+- **Metrics.** Computed from the spans on each request: plans, p50/p90 plan time (propose + build, agent time only), share of well-formed tool calls, repairs, runs stopped by a limit, model errors, saves blocked by the validator, and this month's model spend against `MODEL_SPEND_CAP_USD`.
+- **SLO and alert.** 90% of plans built within 60 s over a rolling hour, failures counting as misses. The server checks every minute; the alert fires when the SLO fails with at least 3 plans in the hour, or on 2+ model errors in 10 minutes, and resolves when that stops. Each change writes one `alerts` row and posts once to `DISCORD_WEBHOOK_URL`.
+- **Pages.** `/ops` (dashboard), `/ops/runs` (search by run or request id), `/ops/runs/<runId>` (waterfall and log lines), `/ops/alerts`, `/ops/logs`, for the admin and observer accounts only; the API is `GET /v1/ops/*`, read-only.
 
 ## Model and spending cap
 

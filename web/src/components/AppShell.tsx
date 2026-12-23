@@ -4,7 +4,9 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Activity,
   Compass,
+  Flag,
   HeartHandshake,
   LogIn,
   LogOut,
@@ -54,8 +56,10 @@ export const NAV: NavItem[] = [
   { to: '/me/places', label: 'My places', icon: MapPinned, auth: true },
   { to: '/posts', label: 'Posts', icon: Newspaper, auth: true },
   { to: '/companions', label: 'Companions', icon: HeartHandshake, auth: true },
+  { to: '/reports', label: 'Reports', icon: Flag, auth: true },
   { to: '/admin', label: 'Moderation', icon: ShieldCheck, auth: true, roles: ['admin'] },
   { to: '/profile', label: 'Profile', icon: UserRound, auth: true },
+  { to: '/ops', label: 'Ops', icon: Activity, auth: true, roles: ['admin', 'observer'] },
 ];
 
 const THEMES: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [

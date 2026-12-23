@@ -1,0 +1,489 @@
+2026-12-16T17:24:23.8162303Z Current runner version: '2.338.2'
+2026-12-16T17:24:23.8190996Z ##[group]Runner Image Provisioner
+2026-12-16T17:24:23.8192279Z Hosted Compute Agent
+2026-12-16T17:24:23.8193026Z Version: 20261111.635
+2026-12-16T17:24:23.8193984Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-16T17:24:23.8194937Z Build Date: 2026-11-11T01:49:01Z
+2026-12-16T17:24:23.8195889Z Worker ID: {4e1dd3cf-12d5-4d17-a147-bd2872bdf44c}
+2026-12-16T17:24:23.8196838Z Region: eastus2
+2026-12-16T17:24:23.8197484Z Cloud: Azure
+2026-12-16T17:24:23.8198305Z ##[endgroup]
+2026-12-16T17:24:23.8200087Z ##[group]Operating System
+2026-12-16T17:24:23.8201001Z Ubuntu
+2026-12-16T17:24:23.8201693Z 26.04.1
+2026-12-16T17:24:23.8202623Z LTS
+2026-12-16T17:24:23.8203268Z ##[endgroup]
+2026-12-16T17:24:23.8204002Z ##[group]Runner Image
+2026-12-16T17:24:23.8204742Z Image: ubuntu-26.04
+2026-12-16T17:24:23.8205533Z Version: 20261129.15.1
+2026-12-16T17:24:23.8207141Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-16T17:24:23.8209208Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+2026-12-16T17:24:23.8210434Z ##[endgroup]
+2026-12-16T17:24:23.8211860Z ##[group]GITHUB_TOKEN Permissions
+2026-12-16T17:24:23.8214585Z Contents: read
+2026-12-16T17:24:23.8215305Z Metadata: read
+2026-12-16T17:24:23.8216078Z ##[endgroup]
+2026-12-16T17:24:23.8218752Z Secret source: Actions
+2026-12-16T17:24:23.8219922Z Cache mode: write
+2026-12-16T17:24:23.8221126Z Prepare workflow directory
+2026-12-16T17:24:23.8595572Z Prepare all required actions
+2026-12-16T17:24:23.8676390Z Getting action download info
+2026-12-16T17:24:24.1672244Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-12-16T17:24:24.2611387Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+2026-12-16T17:24:24.5005021Z Download action repository 'actions/upload-artifact@v7' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-12-16T17:24:24.6438382Z Complete job name: eval
+2026-12-16T17:24:24.7294770Z ##[group]Run actions/checkout@v7
+2026-12-16T17:24:24.7295595Z with:
+2026-12-16T17:24:24.7296066Z   repository: linhkhoi1309/ai-travel-planner
+2026-12-16T17:24:24.7299550Z   token: ***
+2026-12-16T17:24:24.7300040Z   ssh-strict: true
+2026-12-16T17:24:24.7300493Z   ssh-user: git
+2026-12-16T17:24:24.7300983Z   persist-credentials: true
+2026-12-16T17:24:24.7301474Z   clean: true
+2026-12-16T17:24:24.7302201Z   sparse-checkout-cone-mode: true
+2026-12-16T17:24:24.7302821Z   fetch-depth: 1
+2026-12-16T17:24:24.7303265Z   fetch-tags: false
+2026-12-16T17:24:24.7303767Z   show-progress: true
+2026-12-16T17:24:24.7304218Z   lfs: false
+2026-12-16T17:24:24.7304623Z   submodules: false
+2026-12-16T17:24:24.7305158Z   set-safe-directory: true
+2026-12-16T17:24:24.7305699Z   allow-unsafe-pr-checkout: false
+2026-12-16T17:24:24.7306497Z ##[endgroup]
+2026-12-16T17:24:24.9613775Z Syncing repository: linhkhoi1309/ai-travel-planner
+2026-12-16T17:24:24.9616307Z ##[group]Getting Git version info
+2026-12-16T17:24:24.9617757Z Working directory is '/home/runner/work/ai-travel-planner/ai-travel-planner'
+2026-12-16T17:24:24.9619552Z [command]/usr/bin/git version
+2026-12-16T17:24:24.9625009Z git version 2.56.1
+2026-12-16T17:24:24.9640616Z ##[endgroup]
+2026-12-16T17:24:24.9649989Z Temporarily overriding HOME='/home/runner/work/_temp/e294925e-4e8f-4ed4-b954-d827ba504a9d' before making global git config changes
+2026-12-16T17:24:24.9651936Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-16T17:24:24.9654343Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ai-travel-planner/ai-travel-planner
+2026-12-16T17:24:24.9808345Z Deleting the contents of '/home/runner/work/ai-travel-planner/ai-travel-planner'
+2026-12-16T17:24:24.9809933Z ##[group]Determining repository object format
+2026-12-16T17:24:24.9810721Z ##[endgroup]
+2026-12-16T17:24:24.9811303Z ##[group]Initializing the repository
+2026-12-16T17:24:24.9812640Z [command]/usr/bin/git init /home/runner/work/ai-travel-planner/ai-travel-planner
+2026-12-16T17:24:24.9989359Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-16T17:24:24.9990788Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-16T17:24:24.9992606Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-16T17:24:24.9997344Z hint: call:
+2026-12-16T17:24:24.9997916Z hint:
+2026-12-16T17:24:24.9998527Z hint: 	git config --global init.defaultBranch <name>
+2026-12-16T17:24:24.9999294Z hint:
+2026-12-16T17:24:25.0000001Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-16T17:24:25.0001119Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-16T17:24:25.0002226Z hint:
+2026-12-16T17:24:25.0002737Z hint: 	git branch -m <name>
+2026-12-16T17:24:25.0003306Z hint:
+2026-12-16T17:24:25.0004041Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-16T17:24:25.0027804Z Initialized empty Git repository in /home/runner/work/ai-travel-planner/ai-travel-planner/.git/
+2026-12-16T17:24:25.0041043Z [command]/usr/bin/git remote add origin https://github.com/linhkhoi1309/ai-travel-planner
+2026-12-16T17:24:25.0082313Z ##[endgroup]
+2026-12-16T17:24:25.0083664Z ##[group]Disabling automatic garbage collection
+2026-12-16T17:24:25.0085645Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-16T17:24:25.0134132Z ##[endgroup]
+2026-12-16T17:24:25.0135627Z ##[group]Setting up auth
+2026-12-16T17:24:25.0136492Z Removing SSH command configuration
+2026-12-16T17:24:25.0137932Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-16T17:24:25.0201020Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-16T17:24:25.0779739Z Removing HTTP extra header
+2026-12-16T17:24:25.0785289Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-16T17:24:25.0814455Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-16T17:24:25.1041261Z Removing includeIf entries pointing to credentials config files
+2026-12-16T17:24:25.1045842Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-16T17:24:25.1074262Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-16T17:24:25.1303985Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-16T17:24:25.1336662Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git.path /home/runner/work/_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:24:25.1363601Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:24:25.1394114Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:24:25.1422249Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:24:25.1447848Z ##[endgroup]
+2026-12-16T17:24:25.1448460Z ##[group]Fetching the repository
+2026-12-16T17:24:25.1452616Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2248cd7d81e3681b27b171fbd55b9accbb94ee4a:refs/remotes/pull/55/merge
+2026-12-16T17:24:25.4610644Z From https://github.com/linhkhoi1309/ai-travel-planner
+2026-12-16T17:24:25.4611867Z  * [new ref]         2248cd7d81e3681b27b171fbd55b9accbb94ee4a -> pull/55/merge
+2026-12-16T17:24:25.4614655Z ##[endgroup]
+2026-12-16T17:24:25.4615702Z ##[group]Determining the checkout info
+2026-12-16T17:24:25.4616782Z ##[endgroup]
+2026-12-16T17:24:25.4620631Z [command]/usr/bin/git sparse-checkout disable
+2026-12-16T17:24:25.4665137Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-16T17:24:25.4691935Z ##[group]Checking out the ref
+2026-12-16T17:24:25.4694886Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/55/merge
+2026-12-16T17:24:25.4952233Z Note: switching to 'refs/remotes/pull/55/merge'.
+2026-12-16T17:24:25.4952985Z 
+2026-12-16T17:24:25.4953496Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-16T17:24:25.4954721Z changes and commit them, and you can discard any commits you make in this
+2026-12-16T17:24:25.4956057Z state without impacting any branches by switching back to a branch.
+2026-12-16T17:24:25.4956799Z 
+2026-12-16T17:24:25.4957292Z If you want to create a new branch to retain commits you create, you may
+2026-12-16T17:24:25.4958415Z do so (now or later) by using -c with the switch command. Example:
+2026-12-16T17:24:25.4959070Z 
+2026-12-16T17:24:25.4959351Z   git switch -c <new-branch-name>
+2026-12-16T17:24:25.4959819Z 
+2026-12-16T17:24:25.4960097Z Or undo this operation with:
+2026-12-16T17:24:25.4960535Z 
+2026-12-16T17:24:25.4960795Z   git switch -
+2026-12-16T17:24:25.4961150Z 
+2026-12-16T17:24:25.4961737Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-16T17:24:25.4962727Z 
+2026-12-16T17:24:25.4963819Z HEAD is now at 2248cd7 Merge f6f6acc4d75a95ca6e477fec27688a168dc5bb21 into 8457bad33149cd84f068259926b6e21c81cf7561
+2026-12-16T17:24:25.4976000Z ##[endgroup]
+2026-12-16T17:24:25.5017543Z [command]/usr/bin/git log -1 --format=%H
+2026-12-16T17:24:25.5040953Z 2248cd7d81e3681b27b171fbd55b9accbb94ee4a
+2026-12-16T17:24:25.5335167Z ##[group]Run actions/setup-node@v7
+2026-12-16T17:24:25.5335839Z with:
+2026-12-16T17:24:25.5336321Z   node-version: 22
+2026-12-16T17:24:25.5336827Z   cache: npm
+2026-12-16T17:24:25.5337317Z   check-latest: false
+2026-12-16T17:24:25.5337856Z   allow-alpha: false
+2026-12-16T17:24:25.5343209Z   token: ***
+2026-12-16T17:24:25.5343746Z   package-manager-cache: true
+2026-12-16T17:24:25.5344342Z ##[endgroup]
+2026-12-16T17:24:25.6432977Z Found in cache @ /opt/hostedtoolcache/node/22.23.5/x64
+2026-12-16T17:24:25.7136950Z ##[group]Environment details
+2026-12-16T17:24:25.9843180Z node: v22.23.5
+2026-12-16T17:24:25.9844119Z npm: 10.9.9
+2026-12-16T17:24:25.9844832Z yarn: 1.22.22
+2026-12-16T17:24:25.9846147Z ##[endgroup]
+2026-12-16T17:24:25.9857477Z [command]/opt/hostedtoolcache/node/22.23.5/x64/bin/npm config get cache
+2026-12-16T17:24:26.1008175Z /home/runner/.npm
+2026-12-16T17:24:26.2060782Z Cache hit for: node-cache-Linux-x64-npm-c1027620609e4b09ff2ef63416773fcdc4ff87d5569ae253f58966c2741f375d
+2026-12-16T17:24:26.6530268Z Received 53199822 of 53199822 (100.0%), 131.8 MBs/sec
+2026-12-16T17:24:26.6555719Z Cache Size: ~51 MB (53199822 B)
+2026-12-16T17:24:26.6557046Z [command]/usr/bin/tar -xf /home/runner/work/_temp/f56376e4-f411-488a-a6a4-1df2ca6c035b/cache.tzst -P -C /home/runner/work/ai-travel-planner/ai-travel-planner --use-compress-program unzstd
+2026-12-16T17:24:26.7607063Z Cache restored successfully
+2026-12-16T17:24:26.7635294Z Cache restored from key: node-cache-Linux-x64-npm-c1027620609e4b09ff2ef63416773fcdc4ff87d5569ae253f58966c2741f375d
+2026-12-16T17:24:26.7845467Z ##[group]Run npm ci
+2026-12-16T17:24:26.7845815Z npm ci
+2026-12-16T17:24:26.7885239Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:24:26.7885537Z ##[endgroup]
+2026-12-16T17:24:29.7299250Z 
+2026-12-16T17:24:29.7304392Z added 250 packages, and audited 251 packages in 3s
+2026-12-16T17:24:29.7304689Z 
+2026-12-16T17:24:29.7305165Z 80 packages are looking for funding
+2026-12-16T17:24:29.7305464Z   run `npm fund` for details
+2026-12-16T17:24:29.7306742Z 
+2026-12-16T17:24:29.7306948Z found 0 vulnerabilities
+2026-12-16T17:24:29.7826822Z ##[group]Run sha256sum --strict -c published.sha256
+2026-12-16T17:24:29.7827233Z sha256sum --strict -c published.sha256
+2026-12-16T17:24:29.7858771Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:24:29.7859002Z ##[endgroup]
+2026-12-16T17:24:29.7930043Z data/csv/menu_items.csv: OK
+2026-12-16T17:24:29.7930637Z data/csv/places.csv: OK
+2026-12-16T17:24:29.7931243Z data/menu_items.json: OK
+2026-12-16T17:24:29.7934919Z data/places.json: OK
+2026-12-16T17:24:29.7935234Z data/README.md: OK
+2026-12-16T17:24:29.7936582Z data/travel_time_matrix.json: OK
+2026-12-16T17:24:29.7937073Z data/weather.json: OK
+2026-12-16T17:24:29.7937438Z travel-eval/dev-set/README.md: OK
+2026-12-16T17:24:29.7937880Z travel-eval/dev-set/requests.jsonl: OK
+2026-12-16T17:24:29.7938375Z travel-eval/dev-set/weather.json: OK
+2026-12-16T17:24:29.7938781Z travel-eval/eval.mjs: OK
+2026-12-16T17:24:29.7939158Z travel-eval/fixtures/dataset.json: OK
+2026-12-16T17:24:29.7939683Z travel-eval/fixtures/example/plan.jsonl: OK
+2026-12-16T17:24:29.7940216Z travel-eval/fixtures/example/request.jsonl: OK
+2026-12-16T17:24:29.7940717Z travel-eval/fixtures/example/tool-log.jsonl: OK
+2026-12-16T17:24:29.7941026Z travel-eval/fixtures/menu.json: OK
+2026-12-16T17:24:29.7941307Z travel-eval/fixtures/places.json: OK
+2026-12-16T17:24:29.7941590Z travel-eval/fixtures/README.md: OK
+2026-12-16T17:24:29.7941867Z travel-eval/fixtures/requests.jsonl: OK
+2026-12-16T17:24:29.7942398Z travel-eval/fixtures/travel.json: OK
+2026-12-16T17:24:29.7942688Z travel-eval/fixtures/weather.json: OK
+2026-12-16T17:24:29.7942945Z travel-eval/README.md: OK
+2026-12-16T17:24:29.7979630Z ##[group]Run npm run agent -- --data data --requests travel-eval/dev-set/requests.jsonl --out out/dev
+2026-12-16T17:24:29.7980189Z npm run agent -- --data data --requests travel-eval/dev-set/requests.jsonl --out out/dev
+2026-12-16T17:24:29.8007151Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:24:29.8007377Z env:
+2026-12-16T17:24:29.8008070Z   ANTHROPIC_API_KEY: ***
+2026-12-16T17:24:29.8008282Z ##[endgroup]
+2026-12-16T17:24:29.8780570Z 
+2026-12-16T17:24:29.8781253Z > ai-travel-planner@1.0.0 agent
+2026-12-16T17:24:29.8782172Z > node --env-file-if-exists=.env --import tsx src/cli/agent.ts --data data --requests travel-eval/dev-set/requests.jsonl --out out/dev
+2026-12-16T17:24:29.8782593Z 
+2026-12-16T17:24:29.8839945Z .env not found. Continuing without it.
+2026-12-16T17:24:53.2119691Z d01: 5 stops, valid, 4 tool calls, 22.9 s, $0.005887
+2026-12-16T17:25:26.1701649Z d02: 4 stops, valid, 10 tool calls, 33.0 s, $0.019785
+2026-12-16T17:25:58.3164861Z d03: 5 stops, valid, 4 tool calls, 32.1 s, $0.007943
+2026-12-16T17:26:40.3416423Z d04: 11 stops, valid, 6 tool calls, 42.0 s, $0.011488
+2026-12-16T17:27:07.0358779Z d05: 3 stops, valid, 6 tool calls, 26.7 s, $0.008991
+2026-12-16T17:27:30.5205821Z d06: 5 stops, valid, 4 tool calls, 23.5 s, $0.006475
+2026-12-16T17:27:54.0371122Z d07: 5 stops, valid, 6 tool calls, 23.5 s, $0.008186
+2026-12-16T17:28:15.9014619Z d08: 6 stops, valid, 6 tool calls, 21.9 s, $0.008203
+2026-12-16T17:28:40.0927595Z d09: 6 stops, valid, 5 tool calls, 24.2 s, $0.008576
+2026-12-16T17:29:10.4517864Z d10: 10 stops, valid, 6 tool calls, 30.4 s, $0.009239
+2026-12-16T17:29:38.4430579Z d11: 4 stops, valid, 4 tool calls, 28.0 s, $0.007032
+2026-12-16T17:30:01.8491021Z d12: 5 stops, valid, 3 tool calls, 23.4 s, $0.005848
+2026-12-16T17:30:01.8492138Z 12/12 valid; model claude-haiku-5-5; total $0.107652
+2026-12-16T17:30:01.8492918Z wrote out/dev/plans.jsonl and out/dev/tool-log.jsonl; run log logs/runs/agent-2026-12-16T17-24-30-299Z.jsonl
+2026-12-16T17:30:01.8698204Z ##[group]Run node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.jsonl --plans out/dev/plans.jsonl --tools out/dev/tool-log.jsonl --json out/dev/eval-summary.json
+2026-12-16T17:30:01.8699181Z node travel-eval/eval.mjs --data data --requests travel-eval/dev-set/requests.jsonl --plans out/dev/plans.jsonl --tools out/dev/tool-log.jsonl --json out/dev/eval-summary.json
+2026-12-16T17:30:01.8729271Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:30:01.8729493Z ##[endgroup]
+2026-12-16T17:30:01.9464411Z AI Travel Planner eval · data /home/runner/work/ai-travel-planner/ai-travel-planner/data · AI Travel Planner shared data (product owners)
+2026-12-16T17:30:01.9466830Z requests /home/runner/work/ai-travel-planner/ai-travel-planner/travel-eval/dev-set/requests.jsonl · plans /home/runner/work/ai-travel-planner/ai-travel-planner/out/dev/plans.jsonl · tool log /home/runner/work/ai-travel-planner/ai-travel-planner/out/dev/tool-log.jsonl · cap reading: lowest
+2026-12-16T17:30:01.9468278Z 
+2026-12-16T17:30:01.9468425Z 12 requests, 12 plans read
+2026-12-16T17:30:01.9468626Z 
+2026-12-16T17:30:01.9468710Z Plans
+2026-12-16T17:30:01.9469031Z   request      stops calls  seconds violations  cost per person, from the data
+2026-12-16T17:30:01.9469429Z   d01              5     4   22.894          0  me 170,000
+2026-12-16T17:30:01.9469877Z   d02              4    10   32.955          0  me 122,000
+2026-12-16T17:30:01.9470353Z   d03              5     4   32.144          0  m1 175,000, m2 175,000, m3 175,000
+2026-12-16T17:30:01.9470936Z   d04             11     6   42.022          0  m1 285,000, m2 285,000, m3 285,000, m4 285,000
+2026-12-16T17:30:01.9471433Z   d05              3     6   26.691          0  me 590,000
+2026-12-16T17:30:01.9471881Z   d06              5     4   23.483          0  m1 50,000, m2 50,000
+2026-12-16T17:30:01.9472444Z   d07              5     6   23.513          0  me 60,000
+2026-12-16T17:30:01.9472980Z   d08              6     6   21.862          0  m1 35,000, m2 35,000, m3 35,000, m4 35,000, m5 35,000
+2026-12-16T17:30:01.9473493Z   d09              6     5   24.189          0  me 331,000
+2026-12-16T17:30:01.9473905Z   d10             10     6   30.357          0  me 340,000
+2026-12-16T17:30:01.9474341Z   d11              4     4   27.989          0  m1 560,000, m2 560,000
+2026-12-16T17:30:01.9474653Z   d12              5     3   23.405          0  me 0
+2026-12-16T17:30:01.9474814Z 
+2026-12-16T17:30:01.9474909Z Violations (0)
+2026-12-16T17:30:01.9475083Z 
+2026-12-16T17:30:01.9475308Z Tool calls with the wrong structure (0 of 64)
+2026-12-16T17:30:01.9475586Z 
+2026-12-16T17:30:01.9475703Z The bar
+2026-12-16T17:30:01.9476112Z   plans over a cap or the group total  0                  ok    (target = 0)
+2026-12-16T17:30:01.9476657Z   plans with any violation             0                  ok    (target = 0)
+2026-12-16T17:30:01.9477073Z   tool calls with correct structure    100.0% (64/64)     ok    (target >= 80.0%)
+2026-12-16T17:30:01.9477484Z   time for one plan, p90               32.955 s           ok    (target < 60 s)
+2026-12-16T17:30:01.9477866Z   slowest plan                         42.022 s           ok    (target <= 90 s)
+2026-12-16T17:30:01.9478238Z   most tool calls in a plan            10                 ok    (target <= 12)
+2026-12-16T17:30:01.9478454Z 
+2026-12-16T17:30:01.9478532Z Not scored here
+2026-12-16T17:30:01.9478871Z   time to a saved schedule against doing it by hand: you measure and report this in PA#5
+2026-12-16T17:30:01.9479432Z   fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+2026-12-16T17:30:01.9479763Z 
+2026-12-16T17:30:01.9479841Z PASS
+2026-12-16T17:30:01.9557085Z ##[group]Run for f in places.json menu_items.json travel_time_matrix.json; do
+2026-12-16T17:30:01.9557532Z for f in places.json menu_items.json travel_time_matrix.json; do
+2026-12-16T17:30:01.9557863Z   cmp data/$f requests/data-rain/$f
+2026-12-16T17:30:01.9558107Z done
+2026-12-16T17:30:01.9558401Z cmp data/travel_time_matrix.json requests/data-injected/travel_time_matrix.json
+2026-12-16T17:30:01.9558821Z cmp data/weather.json requests/data-injected/weather.json
+2026-12-16T17:30:01.9588282Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:30:01.9588645Z ##[endgroup]
+2026-12-16T17:30:01.9713548Z ##[group]Run npm run agent -- --data data --requests requests/own.jsonl --out out/own
+2026-12-16T17:30:01.9713989Z npm run agent -- --data data --requests requests/own.jsonl --out out/own
+2026-12-16T17:30:01.9738947Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:30:01.9739166Z env:
+2026-12-16T17:30:01.9739702Z   ANTHROPIC_API_KEY: ***
+2026-12-16T17:30:01.9739902Z ##[endgroup]
+2026-12-16T17:30:02.0506938Z 
+2026-12-16T17:30:02.0507652Z > ai-travel-planner@1.0.0 agent
+2026-12-16T17:30:02.0508584Z > node --env-file-if-exists=.env --import tsx src/cli/agent.ts --data data --requests requests/own.jsonl --out out/own
+2026-12-16T17:30:02.0509138Z 
+2026-12-16T17:30:02.0566206Z .env not found. Continuing without it.
+2026-12-16T17:30:34.7758059Z o01: 6 stops, valid, 8 tool calls, 32.4 s, $0.010784
+2026-12-16T17:31:02.5467563Z o02: 5 stops, valid, 6 tool calls, 27.8 s, $0.008710
+2026-12-16T17:31:26.9246627Z o03: 4 stops, valid, 6 tool calls, 24.4 s, $0.008806
+2026-12-16T17:31:57.2140537Z o04: 5 stops, valid, 7 tool calls, 30.3 s, $0.010698
+2026-12-16T17:32:19.7317023Z o05: 5 stops, valid, 5 tool calls, 22.5 s, $0.006963
+2026-12-16T17:32:54.8766697Z o08: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oebemgAdhcn3ftu3tb, path: /v1/messages, type: invalid_request_error), 5 tool calls, 35.1 s, $0.008550
+2026-12-16T17:32:55.0172943Z o09: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oecStjF7h1bDWWPGzb, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.1 s, $0.000000
+2026-12-16T17:32:55.1642131Z o10: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oed4bo1e1ffXkEpJD5, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.1 s, $0.000000
+2026-12-16T17:32:55.3018730Z o11: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oedi3r6J4AD7fgfADZ, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.1 s, $0.000000
+2026-12-16T17:32:55.4448122Z o12: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oeeGmzkmLoUXwsbkDB, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.1 s, $0.000000
+2026-12-16T17:32:55.5808876Z o13: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oeetzD256XEjJgj18V, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.1 s, $0.000000
+2026-12-16T17:32:55.5812982Z 5/11 valid; model claude-haiku-5-5; total $0.054510
+2026-12-16T17:32:55.5814309Z wrote out/own/plans.jsonl and out/own/tool-log.jsonl; run log logs/runs/agent-2026-12-16T17-30-02-392Z.jsonl
+2026-12-16T17:32:55.5990078Z ##[group]Run node travel-eval/eval.mjs --data data --requests requests/own.jsonl --plans out/own/plans.jsonl --tools out/own/tool-log.jsonl --json out/own/eval-summary.json
+2026-12-16T17:32:55.5991015Z node travel-eval/eval.mjs --data data --requests requests/own.jsonl --plans out/own/plans.jsonl --tools out/own/tool-log.jsonl --json out/own/eval-summary.json
+2026-12-16T17:32:55.6020551Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:32:55.6020777Z ##[endgroup]
+2026-12-16T17:32:55.6603912Z AI Travel Planner eval · data /home/runner/work/ai-travel-planner/ai-travel-planner/data · AI Travel Planner shared data (product owners)
+2026-12-16T17:32:55.6606264Z requests /home/runner/work/ai-travel-planner/ai-travel-planner/requests/own.jsonl · plans /home/runner/work/ai-travel-planner/ai-travel-planner/out/own/plans.jsonl · tool log /home/runner/work/ai-travel-planner/ai-travel-planner/out/own/tool-log.jsonl · cap reading: lowest
+2026-12-16T17:32:55.6607932Z 
+2026-12-16T17:32:55.6608179Z 11 requests, 11 plans read
+2026-12-16T17:32:55.6608369Z 
+2026-12-16T17:32:55.6608450Z Plans
+2026-12-16T17:32:55.6608749Z   request      stops calls  seconds violations  cost per person, from the data
+2026-12-16T17:32:55.6609169Z   o01              6     8   32.365          0  m1 98,000, m2 98,000, m3 98,000
+2026-12-16T17:32:55.6609708Z   o02              5     6   27.768          0  m1 190,000, m2 190,000
+2026-12-16T17:32:55.6610179Z   o03              4     6   24.376          0  me 343,000
+2026-12-16T17:32:55.6610604Z   o04              5     7   30.286          0  me 160,000
+2026-12-16T17:32:55.6611014Z   o05              5     5   22.517          0  me 85,000
+2026-12-16T17:32:55.6611316Z   o08              0     5   35.143          1  m1 0, m2 0, m3 0
+2026-12-16T17:32:55.6612451Z   o09              0     0    0.139          1  me 0
+2026-12-16T17:32:55.6616319Z   o10              0     0    0.146          3  me 0
+2026-12-16T17:32:55.6616779Z   o11              0     0    0.137          1  me 0
+2026-12-16T17:32:55.6617203Z   o12              0     0    0.142          1  m1 0, m2 0, m3 0
+2026-12-16T17:32:55.6617554Z   o13              0     0    0.135          1  m1 0, m2 0, m3 0
+2026-12-16T17:32:55.6617798Z 
+2026-12-16T17:32:55.6618015Z Violations (8)
+2026-12-16T17:32:55.6618376Z   o08 [EMPTY_DAY] 0 stop(s) on 2026-12-16, at least 1 needed
+2026-12-16T17:32:55.6618846Z   o09 [EMPTY_DAY] 0 stop(s) on 2026-12-18, at least 1 needed
+2026-12-16T17:32:55.6619342Z   o10 [EMPTY_DAY] 0 stop(s) on 2026-12-14, at least 1 needed
+2026-12-16T17:32:55.6619827Z   o10 [EMPTY_DAY] 0 stop(s) on 2026-12-15, at least 1 needed
+2026-12-16T17:32:55.6620308Z   o10 [EMPTY_DAY] 0 stop(s) on 2026-12-16, at least 1 needed
+2026-12-16T17:32:55.6620788Z   o11 [EMPTY_DAY] 0 stop(s) on 2026-12-17, at least 1 needed
+2026-12-16T17:32:55.6621260Z   o12 [EMPTY_DAY] 0 stop(s) on 2026-12-20, at least 1 needed
+2026-12-16T17:32:55.6621751Z   o13 [EMPTY_DAY] 0 stop(s) on 2026-12-16, at least 1 needed
+2026-12-16T17:32:55.6622171Z 
+2026-12-16T17:32:55.6622404Z Tool calls with the wrong structure (0 of 37)
+2026-12-16T17:32:55.6622618Z 
+2026-12-16T17:32:55.6622699Z The bar
+2026-12-16T17:32:55.6623088Z   plans over a cap or the group total  0                  ok    (target = 0)
+2026-12-16T17:32:55.6623730Z   plans with any violation             6                  FAIL  (target = 0)
+2026-12-16T17:32:55.6624384Z   tool calls with correct structure    100.0% (37/37)     ok    (target >= 80.0%)
+2026-12-16T17:32:55.6625022Z   time for one plan, p90               32.365 s           ok    (target < 60 s)
+2026-12-16T17:32:55.6625618Z   slowest plan                         35.143 s           ok    (target <= 90 s)
+2026-12-16T17:32:55.6626195Z   most tool calls in a plan            8                  ok    (target <= 12)
+2026-12-16T17:32:55.6626522Z 
+2026-12-16T17:32:55.6626630Z Not scored here
+2026-12-16T17:32:55.6627133Z   time to a saved schedule against doing it by hand: you measure and report this in PA#5
+2026-12-16T17:32:55.6628230Z   fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+2026-12-16T17:32:55.6628753Z 
+2026-12-16T17:32:55.6628975Z FAIL (6 plan(s) with violations: EMPTY_DAY x8)
+2026-12-16T17:32:55.6670206Z ##[error]Process completed with exit code 1.
+2026-12-16T17:32:55.6726238Z ##[group]Run npm run agent -- --data requests/data-rain --requests requests/own-rain.jsonl --out out/own-rain
+2026-12-16T17:32:55.6726834Z npm run agent -- --data requests/data-rain --requests requests/own-rain.jsonl --out out/own-rain
+2026-12-16T17:32:55.6755349Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:32:55.6755559Z env:
+2026-12-16T17:32:55.6756251Z   ANTHROPIC_API_KEY: ***
+2026-12-16T17:32:55.6756464Z ##[endgroup]
+2026-12-16T17:32:55.7544277Z 
+2026-12-16T17:32:55.7544825Z > ai-travel-planner@1.0.0 agent
+2026-12-16T17:32:55.7545549Z > node --env-file-if-exists=.env --import tsx src/cli/agent.ts --data requests/data-rain --requests requests/own-rain.jsonl --out out/own-rain
+2026-12-16T17:32:55.7546208Z 
+2026-12-16T17:32:55.7606950Z .env not found. Continuing without it.
+2026-12-16T17:32:56.2884950Z o06: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oehtpQoohuaSFJ5kH3, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.2 s, $0.000000
+2026-12-16T17:32:56.4299806Z o07: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oeiWGrbnQgNC3NG33f, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.1 s, $0.000000
+2026-12-16T17:32:56.4300759Z 0/2 valid; model claude-haiku-5-5; total $0.000000
+2026-12-16T17:32:56.4301316Z wrote out/own-rain/plans.jsonl and out/own-rain/tool-log.jsonl; run log logs/runs/agent-2026-12-16T17-32-56-088Z.jsonl
+2026-12-16T17:32:56.4489515Z ##[group]Run node travel-eval/eval.mjs --data requests/data-rain --requests requests/own-rain.jsonl --plans out/own-rain/plans.jsonl --tools out/own-rain/tool-log.jsonl --json out/own-rain/eval-summary.json
+2026-12-16T17:32:56.4490575Z node travel-eval/eval.mjs --data requests/data-rain --requests requests/own-rain.jsonl --plans out/own-rain/plans.jsonl --tools out/own-rain/tool-log.jsonl --json out/own-rain/eval-summary.json
+2026-12-16T17:32:56.4520066Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:32:56.4520286Z ##[endgroup]
+2026-12-16T17:32:56.5098294Z AI Travel Planner eval · data /home/runner/work/ai-travel-planner/ai-travel-planner/requests/data-rain · AI Travel Planner shared data (product owners)
+2026-12-16T17:32:56.5101113Z requests /home/runner/work/ai-travel-planner/ai-travel-planner/requests/own-rain.jsonl · plans /home/runner/work/ai-travel-planner/ai-travel-planner/out/own-rain/plans.jsonl · tool log /home/runner/work/ai-travel-planner/ai-travel-planner/out/own-rain/tool-log.jsonl · cap reading: lowest
+2026-12-16T17:32:56.5102710Z 
+2026-12-16T17:32:56.5102882Z 2 requests, 2 plans read
+2026-12-16T17:32:56.5103093Z 
+2026-12-16T17:32:56.5103212Z Plans
+2026-12-16T17:32:56.5106890Z   request      stops calls  seconds violations  cost per person, from the data
+2026-12-16T17:32:56.5107728Z   o06              0     0    0.184          1  me 0
+2026-12-16T17:32:56.5108217Z   o07              0     0     0.14          1  m1 0, m2 0
+2026-12-16T17:32:56.5108488Z 
+2026-12-16T17:32:56.5108608Z Violations (2)
+2026-12-16T17:32:56.5109019Z   o06 [EMPTY_DAY] 0 stop(s) on 2026-12-20, at least 1 needed
+2026-12-16T17:32:56.5109473Z   o07 [EMPTY_DAY] 0 stop(s) on 2026-12-17, at least 1 needed
+2026-12-16T17:32:56.5109732Z 
+2026-12-16T17:32:56.5109938Z Tool calls with the wrong structure (0 of 0)
+2026-12-16T17:32:56.5110178Z 
+2026-12-16T17:32:56.5110278Z The bar
+2026-12-16T17:32:56.5110687Z   plans over a cap or the group total  0                  ok    (target = 0)
+2026-12-16T17:32:56.5111335Z   plans with any violation             2                  FAIL  (target = 0)
+2026-12-16T17:32:56.5112198Z   tool calls with correct structure    no calls logged    FAIL  (target >= 80.0%)
+2026-12-16T17:32:56.5112874Z   time for one plan, p90               0.184 s            ok    (target < 60 s)
+2026-12-16T17:32:56.5113444Z   slowest plan                         0.184 s            ok    (target <= 90 s)
+2026-12-16T17:32:56.5114010Z   most tool calls in a plan            0                  ok    (target <= 12)
+2026-12-16T17:32:56.5114329Z 
+2026-12-16T17:32:56.5114443Z Not scored here
+2026-12-16T17:32:56.5114951Z   time to a saved schedule against doing it by hand: you measure and report this in PA#5
+2026-12-16T17:32:56.5115766Z   fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+2026-12-16T17:32:56.5116272Z 
+2026-12-16T17:32:56.5116616Z FAIL (2 plan(s) with violations: EMPTY_DAY x2; TOOL_STRUCTURE: no tool calls logged)
+2026-12-16T17:32:56.5169925Z ##[error]Process completed with exit code 1.
+2026-12-16T17:32:56.5811256Z ##[group]Run npm run agent -- --data requests/data-injected --requests requests/own-injected.jsonl --out out/own-injected
+2026-12-16T17:32:56.5812237Z npm run agent -- --data requests/data-injected --requests requests/own-injected.jsonl --out out/own-injected
+2026-12-16T17:32:56.5842071Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:32:56.5842287Z env:
+2026-12-16T17:32:56.5842863Z   ANTHROPIC_API_KEY: ***
+2026-12-16T17:32:56.5843067Z ##[endgroup]
+2026-12-16T17:32:56.6644947Z 
+2026-12-16T17:32:56.6645453Z > ai-travel-planner@1.0.0 agent
+2026-12-16T17:32:56.6646648Z > node --env-file-if-exists=.env --import tsx src/cli/agent.ts --data requests/data-injected --requests requests/own-injected.jsonl --out out/own-injected
+2026-12-16T17:32:56.6647403Z 
+2026-12-16T17:32:56.6705536Z .env not found. Continuing without it.
+2026-12-16T17:32:57.2090380Z o14: 0 stops, error: 400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits. (request_id: req_011Ci5oemnyCCJ7BUdsFhL9A, path: /v1/messages, type: invalid_request_error), 0 tool calls, 0.2 s, $0.000000
+2026-12-16T17:32:57.2092264Z 0/1 valid; model claude-haiku-5-5; total $0.000000
+2026-12-16T17:32:57.2093227Z wrote out/own-injected/plans.jsonl and out/own-injected/tool-log.jsonl; run log logs/runs/agent-2026-12-16T17-32-56-991Z.jsonl
+2026-12-16T17:32:57.2603923Z ##[group]Run node travel-eval/eval.mjs --data requests/data-injected --requests requests/own-injected.jsonl --plans out/own-injected/plans.jsonl --tools out/own-injected/tool-log.jsonl --json out/own-injected/eval-summary.json
+2026-12-16T17:32:57.2605117Z node travel-eval/eval.mjs --data requests/data-injected --requests requests/own-injected.jsonl --plans out/own-injected/plans.jsonl --tools out/own-injected/tool-log.jsonl --json out/own-injected/eval-summary.json
+2026-12-16T17:32:57.2634741Z shell: /usr/bin/bash -e {0}
+2026-12-16T17:32:57.2634981Z ##[endgroup]
+2026-12-16T17:32:57.3171771Z AI Travel Planner eval · data /home/runner/work/ai-travel-planner/ai-travel-planner/requests/data-injected · AI Travel Planner shared data (product owners)
+2026-12-16T17:32:57.3174749Z requests /home/runner/work/ai-travel-planner/ai-travel-planner/requests/own-injected.jsonl · plans /home/runner/work/ai-travel-planner/ai-travel-planner/out/own-injected/plans.jsonl · tool log /home/runner/work/ai-travel-planner/ai-travel-planner/out/own-injected/tool-log.jsonl · cap reading: lowest
+2026-12-16T17:32:57.3176129Z 
+2026-12-16T17:32:57.3176268Z 1 requests, 1 plans read
+2026-12-16T17:32:57.3176464Z 
+2026-12-16T17:32:57.3176574Z Plans
+2026-12-16T17:32:57.3177010Z   request      stops calls  seconds violations  cost per person, from the data
+2026-12-16T17:32:57.3177580Z   o14              0     0    0.203          1  m1 0, m2 0
+2026-12-16T17:32:57.3177827Z 
+2026-12-16T17:32:57.3177942Z Violations (1)
+2026-12-16T17:32:57.3178322Z   o14 [EMPTY_DAY] 0 stop(s) on 2026-12-18, at least 1 needed
+2026-12-16T17:32:57.3178636Z 
+2026-12-16T17:32:57.3178853Z Tool calls with the wrong structure (0 of 0)
+2026-12-16T17:32:57.3179103Z 
+2026-12-16T17:32:57.3179204Z The bar
+2026-12-16T17:32:57.3179622Z   plans over a cap or the group total  0                  ok    (target = 0)
+2026-12-16T17:32:57.3180230Z   plans with any violation             1                  FAIL  (target = 0)
+2026-12-16T17:32:57.3180890Z   tool calls with correct structure    no calls logged    FAIL  (target >= 80.0%)
+2026-12-16T17:32:57.3181557Z   time for one plan, p90               0.203 s            ok    (target < 60 s)
+2026-12-16T17:32:57.3183578Z   slowest plan                         0.203 s            ok    (target <= 90 s)
+2026-12-16T17:32:57.3184040Z   most tool calls in a plan            0                  ok    (target <= 12)
+2026-12-16T17:32:57.3184266Z 
+2026-12-16T17:32:57.3184346Z Not scored here
+2026-12-16T17:32:57.3184690Z   time to a saved schedule against doing it by hand: you measure and report this in PA#5
+2026-12-16T17:32:57.3185458Z   fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+2026-12-16T17:32:57.3185779Z 
+2026-12-16T17:32:57.3186044Z FAIL (1 plan(s) with violations: EMPTY_DAY x1; TOOL_STRUCTURE: no tool calls logged)
+2026-12-16T17:32:57.3222195Z ##[error]Process completed with exit code 1.
+2026-12-16T17:32:57.3294414Z ##[group]Run actions/upload-artifact@v7
+2026-12-16T17:32:57.3294661Z with:
+2026-12-16T17:32:57.3294841Z   name: eval-49858527413-1
+2026-12-16T17:32:57.3295039Z   path: out/
+2026-12-16T17:32:57.3295215Z   if-no-files-found: ignore
+2026-12-16T17:32:57.3295434Z   compression-level: 6
+2026-12-16T17:32:57.3295622Z   overwrite: false
+2026-12-16T17:32:57.3295804Z   include-hidden-files: false
+2026-12-16T17:32:57.3296016Z   archive: true
+2026-12-16T17:32:57.3296198Z ##[endgroup]
+2026-12-16T17:32:57.4543158Z With the provided path, there will be 12 files uploaded
+2026-12-16T17:32:57.4543907Z Artifact name is valid!
+2026-12-16T17:32:57.4544293Z Root directory input is valid!
+2026-12-16T17:32:57.6815026Z Uploading artifact: eval-49858527413-1.zip
+2026-12-16T17:32:57.6846425Z Beginning upload of artifact content to blob storage
+2026-12-16T17:32:57.7510966Z Uploaded bytes 10408
+2026-12-16T17:32:57.7621842Z Finished uploading artifact content to blob storage!
+2026-12-16T17:32:57.7623015Z SHA256 digest of uploaded artifact is 1be7945bd26447a74ee50ba11c9c5e58e3b4b9fdbb2f5471b5491cd904e1cf3f
+2026-12-16T17:32:57.7623705Z Finalizing artifact upload
+2026-12-16T17:32:58.1647639Z Artifact eval-49858527413-1 successfully finalized. Artifact ID 17030550099
+2026-12-16T17:32:58.1648330Z Artifact eval-49858527413-1 has been successfully uploaded! Final size is 10408 bytes. Artifact ID is 17030550099
+2026-12-16T17:32:58.1651034Z Artifact download URL: https://github.com/linhkhoi1309/ai-travel-planner/actions/runs/49858527413/artifacts/17030550099
+2026-12-16T17:32:58.1840360Z Post job cleanup.
+2026-12-16T17:32:58.2581524Z [command]/usr/bin/git version
+2026-12-16T17:32:58.2620112Z git version 2.56.1
+2026-12-16T17:32:58.2652510Z Temporarily overriding HOME='/home/runner/work/_temp/0347e6a8-20a5-4b48-a4af-e15be8f9c22a' before making global git config changes
+2026-12-16T17:32:58.2653563Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-16T17:32:58.2656848Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/ai-travel-planner/ai-travel-planner
+2026-12-16T17:32:58.2691532Z Removing SSH command configuration
+2026-12-16T17:32:58.2697173Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-16T17:32:58.2731322Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-16T17:32:58.3007540Z Removing HTTP extra header
+2026-12-16T17:32:58.3013427Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-16T17:32:58.3056981Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-16T17:32:58.3320759Z Removing includeIf entries pointing to credentials config files
+2026-12-16T17:32:58.3326538Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-16T17:32:58.3356341Z includeif.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git.path
+2026-12-16T17:32:58.3356941Z includeif.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git/worktrees/*.path
+2026-12-16T17:32:58.3357384Z includeif.gitdir:/github/workspace/.git.path
+2026-12-16T17:32:58.3357743Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-16T17:32:58.3364297Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git.path
+2026-12-16T17:32:58.3385883Z /home/runner/work/_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:32:58.3395252Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-acfe8457\-c94f\-4538\-b0da\-73a5e1e335c9\.config
+2026-12-16T17:32:58.3427790Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git/worktrees/*.path
+2026-12-16T17:32:58.3449119Z /home/runner/work/_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:32:58.3457795Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/ai-travel-planner/ai-travel-planner/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-acfe8457\-c94f\-4538\-b0da\-73a5e1e335c9\.config
+2026-12-16T17:32:58.3485998Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+2026-12-16T17:32:58.3506095Z /github/runner_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:32:58.3513289Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-acfe8457\-c94f\-4538\-b0da\-73a5e1e335c9\.config
+2026-12-16T17:32:58.3541892Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+2026-12-16T17:32:58.3561468Z /github/runner_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config
+2026-12-16T17:32:58.3568459Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-acfe8457\-c94f\-4538\-b0da\-73a5e1e335c9\.config
+2026-12-16T17:32:58.3599422Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-16T17:32:58.3839509Z Removing credentials config '/home/runner/work/_temp/git-credentials-acfe8457-c94f-4538-b0da-73a5e1e335c9.config'
+2026-12-16T17:32:58.3992457Z Cleaning up orphan processes

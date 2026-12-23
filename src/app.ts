@@ -21,7 +21,11 @@ import { spendingCapRouter } from './routes/spendingCap.js';
 import { yourPlacesRouter } from './routes/yourPlaces.js';
 import { postsRouter } from './routes/posts.js';
 import { companionsRouter } from './routes/companions.js';
+import { reportsRouter } from './routes/reports.js';
 import { resolveVersion, type Version } from './version.js';
+import { requestContext } from './obs/http.js';
+import { createLogger, type Logger } from './obs/log.js';
+import { opsRouter } from './routes/ops.js';
 
 export interface AppOptions {
   now?: () => Date;
@@ -56,6 +60,10 @@ export interface AppOptions {
   webDir?: string;
   /** What GET /version answers; defaults to the host variable or .git (src/version.ts). */
   version?: Version;
+  /** Log lines (src/obs/log.ts); defaults to the logs table of `db` only, nothing on stdout. */
+  log?: Logger;
+  /** MODEL_SPEND_CAP_USD, shown on the dashboard against this month's spend. */
+  spendCapUsd?: number | null;
 }
 
 const DEFAULT_WEB_DIR = fileURLToPath(new URL('../web/dist/', import.meta.url));
@@ -70,9 +78,12 @@ export function createApp(options: AppOptions = {}) {
   const sessions = sessionStore(db, options.sessionSecret ?? 'dev-only-secret', now);
   const secureCookies = options.secureCookies ?? false;
   const groups = groupsRepo(db, now);
+  const log = options.log ?? createLogger({ db, now });
 
   const app = express();
   app.disable('x-powered-by');
+  // First: every request gets an id (X-Request-Id) that its log lines carry.
+  app.use(requestContext(log));
   app.use((_req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff',
@@ -102,7 +113,8 @@ export function createApp(options: AppOptions = {}) {
   app.use(groupsRouter(groups, sessions));
   app.use(yourPlacesRouter({ db, sessions, data, now }));
   app.use(postsRouter({ db, sessions, data, now }));
-  app.use(companionsRouter({ db, sessions, model: options.agent?.model, now }));
+  app.use(companionsRouter({ db, sessions, model: options.agent?.model, now, log }));
+  app.use(reportsRouter({ db, sessions, data, now, onRunLog: options.agent?.onRunLog, log }));
   app.use(
     draftsRouter({
       db,
@@ -112,8 +124,10 @@ export function createApp(options: AppOptions = {}) {
       weather: options.weather ?? noForecast,
       agent: options.agent,
       now,
+      log,
     }),
   );
+  app.use(opsRouter({ db, sessions, now, spendCapUsd: options.spendCapUsd ?? null }));
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
@@ -163,7 +177,7 @@ export function createApp(options: AppOptions = {}) {
       sendProblem(res, 'payload-too-large', 'The request body is too large.');
       return;
     }
-    console.error(err);
+    log.error('http.unhandled_error', { error: err, stack: (err as Error).stack });
     sendProblem(res, 'internal', 'Something went wrong on our side.');
   };
   app.use(onError);

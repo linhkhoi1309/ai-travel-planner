@@ -8,6 +8,8 @@ export interface Problem {
   detail: string;
   errors?: { pointer: string; detail: string }[];
   violations?: Violation[];
+  /** 409 plan-conflict: the plan as it is now. */
+  current?: SavedPlan;
 }
 
 export class ApiError extends Error {
@@ -19,11 +21,16 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const res = await fetch(path, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 204) return undefined as T;
@@ -37,6 +44,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
       detail: p.detail ?? `HTTP ${res.status}`,
       errors: p.errors,
       violations: p.violations,
+      current: p.current,
     });
   }
   return data as T;
@@ -166,6 +174,8 @@ export interface Violation {
 export interface Draft {
   id: string;
   groupId: number;
+  /** Built by the agent, or by hand (manual mode, brief part 6). */
+  mode: 'agent' | 'manual';
   status: 'proposed' | 'confirmed' | 'built';
   request: { date: string; start: string; end: string; note?: string };
   proposal: {
@@ -191,10 +201,20 @@ export interface Draft {
   places: Record<string, Place | null>;
   limitReached: 'tool_calls' | 'time' | 'repairs' | null;
   problems: string[];
+  /** The requested dates that are public holidays (part 5). */
+  holidays?: string[];
+  /** Stops whose place has a note about holidays, on a holiday. */
+  holidayNotices?: { stopIndex: number; date: string; placeId: string; note: string }[];
 }
 
 export interface SavedPlan {
   planId: number;
+  groupId?: number;
+  mode?: 'agent' | 'manual';
+  /** Sent back in If-Match when editing together. */
+  version?: number;
+  updatedAt?: string | null;
+  updatedBy?: { userId: number; name: string } | null;
   status: string;
   savedAt: string;
   savedBy: { userId: number; name: string };
@@ -248,4 +268,25 @@ export interface CompanionMatch {
   score: number;
   reason: string;
   source: 'model' | 'fallback';
+}
+
+/** A reported stop (GET /v1/reports). */
+export interface StopReport {
+  id: number;
+  planId: number;
+  groupId: number;
+  groupName: string;
+  stopIndex: number;
+  placeId: string;
+  placeName: string;
+  kind: 'closed' | 'wrong_price' | 'too_far' | 'bad_fit';
+  note: string;
+  runId: string | null;
+  reporter: string;
+  createdAt: string;
+}
+
+/** Fixed-date Vietnamese public holidays (as src/weather/holidays.ts). */
+export function isPublicHoliday(date: string): boolean {
+  return ['01-01', '04-30', '05-01', '09-02'].includes(date.slice(5));
 }

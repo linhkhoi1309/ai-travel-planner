@@ -162,6 +162,70 @@ const MIGRATIONS: string[] = [
      created_at TEXT NOT NULL,
      PRIMARY KEY (user_a, user_b)
    );`,
+  `-- PA#5 part 8: a stop of a saved plan reported as closed, wrongly priced,
+   -- too far or a bad fit, linked to the agent run that made the plan.
+   CREATE TABLE stop_reports (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+     reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     stop_index INTEGER NOT NULL,
+     place_id TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('closed', 'wrong_price', 'too_far', 'bad_fit')),
+     note TEXT NOT NULL DEFAULT '',
+     run_id TEXT,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX stop_reports_group ON stop_reports (group_id, id);
+   CREATE INDEX stop_reports_run ON stop_reports (run_id);`,
+  `-- PA#5 criterion 3: log lines, spans of agent runs, and the alert history
+   -- (src/obs). No names or emails: ids and counts only.
+   CREATE TABLE logs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     time TEXT NOT NULL,
+     level TEXT NOT NULL,
+     event TEXT NOT NULL,
+     request_id TEXT,
+     run_id TEXT,
+     user_id INTEGER,
+     fields TEXT NOT NULL DEFAULT '{}'
+   );
+   CREATE INDEX logs_time ON logs (time);
+   CREATE INDEX logs_run ON logs (run_id);
+   CREATE INDEX logs_request ON logs (request_id);
+   CREATE TABLE spans (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     run_id TEXT NOT NULL,
+     span_id TEXT NOT NULL UNIQUE,
+     parent_id TEXT,
+     kind TEXT NOT NULL CHECK (kind IN ('run', 'model', 'tool', 'repair', 'validator', 'save')),
+     name TEXT NOT NULL,
+     started_at TEXT NOT NULL,
+     ended_at TEXT NOT NULL,
+     ms INTEGER NOT NULL,
+     ok INTEGER NOT NULL,
+     attrs TEXT NOT NULL DEFAULT '{}'
+   );
+   CREATE INDEX spans_run ON spans (run_id);
+   CREATE INDEX spans_kind_end ON spans (kind, ended_at);
+   CREATE TABLE alerts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     rule TEXT NOT NULL,
+     fired_at TEXT NOT NULL,
+     resolved_at TEXT,
+     detail TEXT NOT NULL,
+     notified INTEGER NOT NULL DEFAULT 0
+   );`,
+  `-- PA#5 part 6: a draft is built by the agent or by hand; edits and saves the
+   -- validator blocked are counted for criterion 4.
+   ALTER TABLE drafts ADD COLUMN mode TEXT NOT NULL DEFAULT 'agent' CHECK (mode IN ('agent', 'manual'));
+   ALTER TABLE drafts ADD COLUMN edits INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE drafts ADD COLUMN violations_blocked INTEGER NOT NULL DEFAULT 0;`,
+  `-- PA#5 part 7: members edit a saved plan together. Each edit names the
+   -- version it started from (If-Match); the write is conditional on it.
+   ALTER TABLE plans ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE plans ADD COLUMN updated_at TEXT;
+   ALTER TABLE plans ADD COLUMN updated_by INTEGER REFERENCES users(id);`,
 ];
 
 export type Db = DatabaseSync;
