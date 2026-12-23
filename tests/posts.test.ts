@@ -215,6 +215,21 @@ describe('likes and comments', () => {
     expect(mine).toMatchObject({ likes: 1, likedByMe: false });
   });
 
+  it('an observer cannot like or unlike (403 forbidden); the count stays 0', async () => {
+    const { app } = setup();
+    const an = await signUp(app, 'An');
+    const observer = await signIn(app, 'observer');
+    const { body } = await post(app, an, { kind: 'moment', text: 'x' });
+    const like = await request(app).put(`/v1/posts/${body.id}/like`).set('Authorization', observer);
+    expect(like.status).toBe(403);
+    expect(like.body.type).toMatch(/forbidden$/);
+    const unlike = await request(app)
+      .delete(`/v1/posts/${body.id}/like`)
+      .set('Authorization', observer);
+    expect(unlike.status).toBe(403);
+    expect((await feed(app, observer)).body.posts[0]).toMatchObject({ likes: 0, likedByMe: false });
+  });
+
   it('comments in order, with the author name; empty text is 400', async () => {
     const { app } = setup();
     const an = await signUp(app, 'An');

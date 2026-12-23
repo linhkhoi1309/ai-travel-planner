@@ -127,24 +127,35 @@ export function postsRouter({ db, sessions, data, now }: PostsDeps): Router {
   });
 
   router.put('/v1/posts/:postId/like', auth, (req, res) => {
-    const me = currentUser(res).id;
-    const p = visiblePost(req.params.postId, me);
+    const user = currentUser(res);
+    const p = visiblePost(req.params.postId, user.id);
     if (!p) {
       notFound(res);
       return;
     }
-    db.prepare('INSERT OR IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)').run(p.id, me);
+    if (user.role === 'observer') {
+      sendProblem(res, 'forbidden', 'The observer account reads only.');
+      return;
+    }
+    db.prepare('INSERT OR IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)').run(
+      p.id,
+      user.id,
+    );
     res.status(204).end();
   });
 
   router.delete('/v1/posts/:postId/like', auth, (req, res) => {
-    const me = currentUser(res).id;
-    const p = visiblePost(req.params.postId, me);
+    const user = currentUser(res);
+    const p = visiblePost(req.params.postId, user.id);
     if (!p) {
       notFound(res);
       return;
     }
-    db.prepare('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?').run(p.id, me);
+    if (user.role === 'observer') {
+      sendProblem(res, 'forbidden', 'The observer account reads only.');
+      return;
+    }
+    db.prepare('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?').run(p.id, user.id);
     res.status(204).end();
   });
 
