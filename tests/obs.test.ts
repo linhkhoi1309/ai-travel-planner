@@ -719,3 +719,20 @@ describe('review on #64', () => {
     expect(line).toMatchObject({ route: '/v1/slow', aborted: true });
   });
 });
+
+describe('review on #66', () => {
+  it('5. over the row cap, http.request lines go first, so plan events stay', () => {
+    const db = openDb();
+    const t = Date.parse('2026-12-23T10:00:00Z');
+    const insert = db.prepare(
+      "INSERT INTO logs (time, level, event, fields) VALUES (?, 'info', ?, '{}')",
+    );
+    insert.run(new Date(t - 60_000).toISOString(), 'plan.opened');
+    for (let i = 0; i < 4; i++) insert.run(new Date(t - i * 1000).toISOString(), 'http.request');
+    pruneObs(db, new Date(t), { maxLogRows: 3 });
+    const events = (
+      db.prepare('SELECT event FROM logs ORDER BY id').all() as { event: string }[]
+    ).map((r) => r.event);
+    expect(events).toEqual(['plan.opened', 'http.request', 'http.request']);
+  });
+});
