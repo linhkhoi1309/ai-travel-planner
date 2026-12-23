@@ -4,15 +4,17 @@
 
 One Railway service from this GitHub repo, deployed on every push to `main`. `railway.json` sets the build (`npm install --include=dev && npm run build`; not `npm ci`, which tries to delete `node_modules` and fails on the builder's cached `node_modules/.vite` with `EBUSY`), the start (`npm start`) and the health check (`/health`).
 
-| Variable            | Value                                                                         |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `NODE_ENV`          | `production` (Secure cookie; refuses to start without `SESSION_SECRET`)       |
-| `SESSION_SECRET`    | 32+ random characters, e.g. from `openssl rand -hex 32`                       |
-| `DATABASE_PATH`     | `/data/app.db`, with a **volume mounted at `/data`** so data survives deploys |
-| `RUN_LOG_DIR`       | `/data/logs/runs` (the run log of every agent run)                            |
-| `ANTHROPIC_API_KEY` | the key; a Railway variable only, never in the repo or a `VITE_` variable     |
-| `MODEL_NAME`        | empty (defaults to `claude-haiku-5-5`)                                        |
-| `DEMO_PASSWORD`     | the password of the four test accounts (also written in `PA3.md`)             |
+| Variable              | Value                                                                         |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `NODE_ENV`            | `production` (Secure cookie; refuses to start without `SESSION_SECRET`)       |
+| `SESSION_SECRET`      | 32+ random characters, e.g. from `openssl rand -hex 32`                       |
+| `DATABASE_PATH`       | `/data/app.db`, with a **volume mounted at `/data`** so data survives deploys |
+| `RUN_LOG_DIR`         | `/data/logs/runs` (the run log of every agent run)                            |
+| `ANTHROPIC_API_KEY`   | the key; a Railway variable only, never in the repo or a `VITE_` variable     |
+| `MODEL_NAME`          | empty (defaults to `claude-haiku-5-5`)                                        |
+| `DEMO_PASSWORD`       | the password of the four test accounts (also written in `PA3.md`)             |
+| `DISCORD_WEBHOOK_URL` | where the alert posts (PA#5); empty = history in `/ops` only                  |
+| `MODEL_SPEND_CAP_USD` | the month's model spend cap shown on the `/ops` dashboard (PA#5)              |
 
 The accounts are seeded only when the demo group does not exist yet, so changing `DEMO_PASSWORD` after the first boot does **not** change their password: set it before the first deploy, or delete the volume's `app.db` and redeploy. `PA3.md` must show the password the accounts were seeded with.
 
