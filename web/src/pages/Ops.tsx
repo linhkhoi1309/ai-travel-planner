@@ -471,7 +471,7 @@ function spanDetail(s: SpanView): string {
   const a = s.attrs;
   switch (s.kind) {
     case 'model':
-      return `${String(a.inputTokens)} in / ${String(a.outputTokens)} out tokens · ${usd(Number(a.costUsd ?? 0))}`;
+      return `${a.model ? `${String(a.model)} · ` : ''}${String(a.inputTokens)} in / ${String(a.outputTokens)} out tokens · ${usd(Number(a.costUsd ?? 0))}`;
     case 'tool':
       return a.structureOk ? 'well-formed' : `error: ${String(a.error ?? '')}`;
     case 'repair':

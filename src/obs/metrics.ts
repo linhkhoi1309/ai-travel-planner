@@ -130,12 +130,20 @@ export function metrics(db: Db, now: Date, window: Window, spendCapUsd: number |
     ...range,
   );
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-  const spendMonthUsd = count(
-    `SELECT SUM(json_extract(attrs, '$.costUsd')) AS n FROM spans
-     WHERE kind = 'model' AND ended_at >= ? AND ended_at < ?`,
-    monthStart,
-    to.toISOString(),
-  );
+  // The agent's model calls are spans; a companion score is no run, so its call is a log line.
+  const spendMonthUsd =
+    count(
+      `SELECT SUM(json_extract(attrs, '$.costUsd')) AS n FROM spans
+       WHERE kind = 'model' AND ended_at >= ? AND ended_at < ?`,
+      monthStart,
+      to.toISOString(),
+    ) +
+    count(
+      `SELECT SUM(json_extract(fields, '$.costUsd')) AS n FROM logs
+       WHERE event = 'companion.model_call' AND time >= ? AND time <= ?`,
+      monthStart,
+      to.toISOString(),
+    );
 
   // Plans and model errors per hour, oldest first, for the charts.
   const hours = WINDOWS[window];

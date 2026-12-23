@@ -240,7 +240,7 @@ export function draftsRouter(deps: DraftsDeps): Router {
 
   /** The loop's run log goes to the file (onRunLog) and becomes child spans of the phase. */
   const agentDeps = (draftId: string, phaseSpanId: string) => {
-    const toSpans = spansFromRunLog(db, phaseSpanId, now);
+    const toSpans = spansFromRunLog(db, phaseSpanId, now, agent!.model.model);
     return {
       model: agent!.model,
       clock: agent!.clock ?? systemClock,

@@ -12,6 +12,7 @@ import { currentUser, requireUser } from '../auth/middleware.js';
 import type { Sessions } from '../auth/sessions.js';
 import type { Db } from '../db.js';
 import type { PlaceData } from '../data/types.js';
+import { silentLogger, type Logger } from '../obs/log.js';
 import { sendProblem, zodFieldErrors } from '../problem.js';
 
 const param = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -28,6 +29,7 @@ export interface ReportsDeps {
   data: PlaceData;
   now: () => Date;
   onRunLog?: ((record: RunLogRecord) => void) | undefined;
+  log?: Logger | undefined;
 }
 
 interface ReportRow {
@@ -53,7 +55,14 @@ const SELECT = `
 /** Reports the caller may see: every one for admin/observer, else their groups'. */
 const SCOPE = `(:all = 1 OR r.group_id IN (SELECT group_id FROM members WHERE user_id = :me))`;
 
-export function reportsRouter({ db, sessions, data, now, onRunLog }: ReportsDeps): Router {
+export function reportsRouter({
+  db,
+  sessions,
+  data,
+  now,
+  onRunLog,
+  log = silentLogger,
+}: ReportsDeps): Router {
   const router = Router();
   const auth = requireUser(sessions);
   const json = express.json({ limit: '10kb' });
@@ -115,6 +124,15 @@ export function reportsRouter({ db, sessions, data, now, onRunLog }: ReportsDeps
       .run(plan.id, plan.group_id, me, stopIndex, stop.place_id, kind, note, runId, at);
     const id = Number(lastInsertRowid);
     if (runId) {
+      // The run's page in /ops shows this line; the note is free text and stays out.
+      log.info('plan.reported', {
+        runId,
+        reportId: id,
+        planId: plan.id,
+        stopIndex,
+        placeId: stop.place_id,
+        kind,
+      });
       onRunLog?.({
         type: 'report',
         runId,

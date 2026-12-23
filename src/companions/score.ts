@@ -3,7 +3,7 @@
 // free text. If the model fails, times out or answers out of shape, the score
 // is the plain overlap of the lists (Jaccard), labelled 'fallback'.
 import { z } from 'zod';
-import type { ModelClient } from '../agent/model.js';
+import type { ModelClient, TurnUsage } from '../agent/model.js';
 
 export interface MatchScore {
   score: number;
@@ -44,6 +44,8 @@ export async function scoreMatch(
   model: ModelClient | undefined,
   a: string[],
   b: string[],
+  /** Called once per answered model call, also when the answer is unusable: it was paid for. */
+  onUsage?: (usage: TurnUsage) => void,
 ): Promise<MatchScore> {
   if (!model) return overlapScore(a, b);
   try {
@@ -58,6 +60,7 @@ export async function scoreMatch(
       tools: [],
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    if (turn.usage) onUsage?.(turn.usage);
     if (turn.kind !== 'final') return overlapScore(a, b);
     const json = /\{[\s\S]*\}/.exec(turn.text)?.[0];
     const parsed = json ? Answer.safeParse(JSON.parse(json)) : null;

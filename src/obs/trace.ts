@@ -97,6 +97,7 @@ export function spansFromRunLog(
   db: Db,
   parentId: string,
   now: () => Date,
+  model?: string,
 ): (record: RunLogRecord) => void {
   return (record) => {
     const end = now().getTime();
@@ -112,6 +113,7 @@ export function spansFromRunLog(
           ok: true,
           attrs: {
             phase: record.phase,
+            ...(model ? { model } : {}),
             inputTokens: record.inputTokens,
             outputTokens: record.outputTokens,
             costUsd: record.costUsd,

@@ -43,6 +43,8 @@ export interface ModelRequest {
 }
 
 export interface ModelClient {
+  /** The model's id, for the trace and the logs. */
+  readonly model?: string | undefined;
   complete(req: ModelRequest): Promise<ModelTurn>;
 }
 
