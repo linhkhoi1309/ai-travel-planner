@@ -488,6 +488,14 @@ Kept: tests committed red first (`2f30681`: 21 tests, 20 failing). `users.role` 
 Changed: the first version added `role` to the register answer too; `tests/auth.test.ts` pins that answer to `{id, email, name}` and went red. Rather than edit a PA#3 test, the register answer stays as it was and the new role test reads `/v1/me`, which the screens call after sign-in anyway (`e2bf7b0`, a test that had not passed yet). The review form is shown to every signed-in user, not only after a check-in: the grader tries a review without a check-in, and a hidden form would show nothing to refuse; the 403 is shown under the form in words.
 Rejected: `react-leaflet` (a second dependency for one map; a 60-line wrapper over `leaflet` does it). The screens were not checked in a browser: the browser could not reach the local server (connection refused while `curl` answered), so the layout waits for the deploy.
 
+## 2026-12-20 — posts and travel companions (Bao, PA#5 tasks 2.3, 3.3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: part 9 (moment posts, promotions from a business account approved by an admin, likes, comments) and part 10 (opt in, an AI match score, block, report). Tests first.
+Kept: tests committed red first (`0661909` posts, 10 tests; `b2ac102` companions, 10 tests). Posts: a promotion only from a business account (403 `forbidden` otherwise), pending until an admin approves it; until then only its author sees it, and a like or comment on it is 404 like an unknown post; observers read only. Admin queue at `/v1/admin/posts`. No tool reads the post tables, and PA#4's test 2.6 (no promotional text reaches the model) is still green. Companions: the model gets the two sorted interest lists, no tools and no other text; the answer must parse as `{score 0-100, reason}`, else the overlap of the two lists (Jaccard) is shown and labelled "Overlap score (AI unavailable)". A score is cached per pair and per interest lists, so listing again from either side makes no new call, and a changed list scores again. Blocks hide both people from each other; reports go to the admin (`/v1/admin/user-reports`). Screens: Posts (composer, promotion option for the business account, like, comments), Moderation (admin only, also hidden from the menu for other roles), Companions (opt in, score ring, AI or overlap label, block, report dialog, blocked list).
+Changed: the companions test helper made the email from the name, so "An Nguyen" became `an nguyen@example.com`, which register refuses; the no-names test failed at sign-up before any model call, which is how it showed up (401 instead of 200). The helper now joins the words with a dot (its own commit, no assertion changed). The first `shape()` of a post destructured `authorId` into an unused variable, which ESLint refused; it is now dropped from the answer explicitly.
+Rejected: sending the free-text bio the plan mentioned to the model: brief section 3 lets only places and interests reach a model, so there is no bio at all. Scoring every opted-in pair ahead of time: a list scores at most 30 people, on demand, in parallel, each call with a 15-second timeout.
+
 ## 2026-12-21 — red-team report on 23127325-23127443 (Bao, PA#4 criterion 5)
 
 Tool: Claude Code (Claude Opus 5.5).
@@ -521,3 +529,11 @@ Asked for: fix #56 before merging it, as Bao's #61 description asked: `SELF_ASSE
 Kept: Criterion 5's row and "What we did not manage" now point to `docs/red-team/23127325-23127443.md` and say it was added on 2026-12-21, after the `pa4` tag of 2026-12-17, run on a local build of their code (not their deployment), with RT-09 not run. The claimed score is unchanged; the copy at the `pa4` tag stays as it was.
 Changed: nothing.
 Rejected: rewriting the file as if the report had existed at the tag.
+
+## 2026-12-22 — two fixes from the review on #59 (Bao, PA#5 tasks 2.3, 3.3)
+
+Tool: Claude Code (Claude Opus 5.6).
+Asked for: the two bugs Khoi asked to have fixed before merge in the review of `b1f6ca6`, with tests.
+Kept: tests first, 2 failing. An observer's `PUT` and `DELETE /v1/posts/:id/like` answer 403 `forbidden` and the count stays 0; the check comes after the visibility check, as for comments, so a post the observer cannot see is still 404. A fallback companion score is no longer stored, so the next list asks the model again after an outage.
+Changed: the cache lookup also reads only rows with `source = 'model'`, so fallback rows stored before this fix are ignored and replaced by the next model score, without a migration.
+Rejected: storing the fallback and retrying when it is read: the row would never be used.

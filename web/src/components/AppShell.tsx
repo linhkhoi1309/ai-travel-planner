@@ -5,9 +5,12 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Compass,
+  HeartHandshake,
   LogIn,
   LogOut,
   MapPinned,
+  Newspaper,
+  ShieldCheck,
   Menu,
   Monitor,
   Moon,
@@ -17,7 +20,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { api, type User, type Version } from '../api';
+import { api, type Role, type User, type Version } from '../api';
 import { cn } from '../lib/cn';
 import { useTheme, type ThemeChoice } from '../lib/theme';
 import { Link, NavLink } from './Link';
@@ -41,12 +44,17 @@ interface NavItem {
   icon: LucideIcon;
   /** Shown only to a signed-in user. */
   auth?: boolean;
+  /** Shown only to these roles. */
+  roles?: Role[];
 }
 
 export const NAV: NavItem[] = [
   { to: '/', label: 'Explore', icon: Search },
   { to: '/groups', label: 'Groups', icon: Users, auth: true },
   { to: '/me/places', label: 'My places', icon: MapPinned, auth: true },
+  { to: '/posts', label: 'Posts', icon: Newspaper, auth: true },
+  { to: '/companions', label: 'Companions', icon: HeartHandshake, auth: true },
+  { to: '/admin', label: 'Moderation', icon: ShieldCheck, auth: true, roles: ['admin'] },
   { to: '/profile', label: 'Profile', icon: UserRound, auth: true },
 ];
 
@@ -201,7 +209,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   const [drawer, setDrawer] = useState(false);
-  const items = NAV.filter((n) => !n.auth || user);
+  const items = NAV.filter(
+    (n) => (!n.auth || user) && (!n.roles || (user?.role && n.roles.includes(user.role))),
+  );
   const navClass =
     'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
