@@ -1,0 +1,12 @@
+[INFO]  time="2026-12-24T13:51:34.009Z" service="atp-web" event="server.listening" port=8080
+[INFO]  time="2026-12-24T13:53:15.916Z" service="atp-web" requestId="req_f483aef85f03f705" runId="run_4b2191619db05d52f411037b759b2223" event="plan.opened" mode="agent" draftId="4b2191619db05d52f411037b759b2223" groupId=5 person=_
+[INFO]  time="2026-12-24T13:53:15.922Z" service="atp-web" requestId="req_f483aef85f03f705" runId="run_4b2191619db05d52f411037b759b2223" event="agent.phase_started" phase="propose" groupId=5
+[WARN]  time="2026-12-24T13:53:16.189Z" service="atp-web" requestId="req_f483aef85f03f705" runId="run_4b2191619db05d52f411037b759b2223" event="agent.model_failed" error="404 model: claude-alert-drill-no-such-model (request_id: req_011CiLfNTzaW2zJoPRcsULs9, path: /v1/messages, type: not_found_error)"
+[ERRO]  time="2026-12-24T13:53:16.194Z" service="atp-web" requestId="req_f483aef85f03f705" runId="run_4b2191619db05d52f411037b759b2223" event="http.request" method="POST" route="/v1/groups/:groupId/agent/propose" status=503 ms=308 userId=_
+[INFO]  time="2026-12-24T13:53:20.869Z" service="atp-web" requestId="req_6089e9f07234e629" runId="run_fd593e1465112e6549222899c887b350" event="plan.opened" mode="agent" draftId="fd593e1465112e6549222899c887b350" groupId=5 person=_
+[INFO]  time="2026-12-24T13:53:20.874Z" service="atp-web" requestId="req_6089e9f07234e629" runId="run_fd593e1465112e6549222899c887b350" event="agent.phase_started" phase="propose" groupId=5
+[WARN]  time="2026-12-24T13:53:21.035Z" service="atp-web" requestId="req_6089e9f07234e629" runId="run_fd593e1465112e6549222899c887b350" event="agent.model_failed" error="404 model: claude-alert-drill-no-such-model (request_id: req_011CiLfNpwAAHzAHq5eTv213, path: /v1/messages, type: not_found_error)"
+[ERRO]  time="2026-12-24T13:53:21.040Z" service="atp-web" requestId="req_6089e9f07234e629" runId="run_fd593e1465112e6549222899c887b350" event="http.request" method="POST" route="/v1/groups/:groupId/agent/propose" status=503 ms=178 userId=_
+[WARN]  time="2026-12-24T13:53:33.994Z" service="atp-web" event="alert.fired" rule="model_errors" detail="2 model errors in the last 10 min (alert at 2)" alertId=1
+[INFO]  time="2026-12-24T13:58:36.897Z" service="atp-web" event="server.listening" port=8080
+[INFO]  time="2026-12-24T14:03:37.001Z" service="atp-web" event="alert.resolved" rule="model_errors" detail="0 model errors in the last 10 min (alert at 2)" alertId=1
