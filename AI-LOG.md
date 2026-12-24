@@ -577,3 +577,19 @@ Asked for: fix the 6 points of Bao's review of manual mode at `beab720`.
 Kept: tests first for the four server points (`db152c2`, red). (1) Adding a stop marks the schedule unsaved, so a refused add cannot be saved without the stop the person sees. (2) A manual plan reads the forecast before its draft is written, so a forecast outage leaves no draft and no `plan.opened`. (3) A failed agent attempt stays in `/v1/ops/plan-sessions`, marked failed, from its `plan.opened` line; the page counts them. (4) Edits stop counting once the plan is saved. (5) `/v1/ops/runs` lists agent runs only. (6) A cancelled drag is cleared (`onDragEnd`), and a drop calls `preventDefault`.
 Changed: for point 4 we kept `edits` as the number of PATCHes (changes sent to be checked) rather than counting changed stops: the same editor sends them in both modes, so the measure is the same for both, and the write-up says what an edit is.
 Rejected: nothing. Points 1 and 6 are in the screen and have no automated test; they still need the browser check.
+
+## 2026-12-23 — follow-ups from Bao's review of #66 (Khoi, PA#5 task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the five points Bao approved #66 with, as a follow-up before the demo.
+Kept: tests first for the two server points (`db28484`, red). (1) The editor keeps the places of the version it started from, so a stop someone else removed keeps its name and menu. (2) The conflict screen has **Keep editing mine**: back to the editor on their version, so a refused re-apply is no longer a dead end. (3) `GET /v1/plans/:id` sends `Cache-Control: no-store` and ignores `If-None-Match`: a lower cap sets `needs-revalidation` without a new version, and a 304 on the old ETag hid it. (4) A failed refresh shows a notice and keeps the editor; only a failed first load replaces the page. (5) Over the log row cap, `http.request` lines go first, so the `plan.opened` lines behind failed attempts in `/ops/plans` stay.
+Changed: for 3 we kept the ETag (If-Match needs it) and dropped the 304 rather than adding the status to the ETag, which would have made If-Match fail after a cap change.
+Rejected: not storing successful polls at all: the row cap with request lines first bounds them, and a run's request lines stay searchable.
+
+## 2026-12-24 — "Keep editing mine" kept the old places (Khoi, PA#5 task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the bug Bao found by reading #68: **Keep editing mine** set the base to their version alone, dropping the places of the version the edit started from, so a stop they had removed showed as a raw id with no name or menu (point 1 of the review, undone on that path).
+Kept: the base becomes their version with both versions' places merged (`{ ...conflict, places: { ...base.places, ...conflict.places } }`). Save still checks the edit with the validator.
+Changed: nothing; the assistant had written the original line in #68 and missed this path.
+Rejected: a component test: the screens have no test setup, and adding one the day of the tag is too much. To be checked in the browser with two windows.

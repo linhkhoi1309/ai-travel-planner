@@ -105,10 +105,17 @@ export function PlanPage({ id }: { id: number }) {
     seen.current = Math.max(seen.current ?? 0, plan.version);
   }, [plan, base]);
 
-  if (q.error) return <ErrorBox error={q.error as ApiError} />;
-  if (!plan) return <PageSkeleton />;
+  // Only a first load that failed hides the page; a failed refresh during an
+  // edit shows a notice and keeps the editor.
+  if (!plan) return q.error ? <ErrorBox error={q.error as ApiError} /> : <PageSkeleton />;
 
-  const places: Places = { ...plan.places, ...(conflict?.places ?? {}), ...extra };
+  // The version I started from keeps the places someone else has removed since.
+  const places: Places = {
+    ...(base?.places ?? {}),
+    ...plan.places,
+    ...(conflict?.places ?? {}),
+    ...extra,
+  };
   const editing = base !== null;
   const changedUnderMe = editing && plan.version! > base.version! && !conflict;
 
@@ -264,6 +271,19 @@ export function PlanPage({ id }: { id: number }) {
               <Button variant="outline" onClick={() => stopEdit()} disabled={busy}>
                 <Undo2 className="size-4" aria-hidden /> Keep theirs
               </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  // Back to my edit, now on their version: the next save uses it.
+                  // Keep the places of the version I started from, for stops
+                  // they removed that I still have.
+                  setBase({ ...conflict, places: { ...base?.places, ...conflict.places } });
+                  setConflict(null);
+                }}
+                disabled={busy}
+              >
+                <Pencil className="size-4" aria-hidden /> Keep editing mine
+              </Button>
               <Button onClick={() => void send(conflict.version!)} loading={busy}>
                 <RefreshCw className="size-4" aria-hidden /> Re-apply mine
               </Button>
@@ -278,6 +298,11 @@ export function PlanPage({ id }: { id: number }) {
         </Alert>
       )}
       <ErrorBox error={error} />
+      {q.error && (
+        <Alert tone="warning" title="Could not refresh the plan" live>
+          Showing the last version we got; trying again every 5 seconds. Your edit is kept.
+        </Alert>
+      )}
 
       {!editing ? (
         <Card>

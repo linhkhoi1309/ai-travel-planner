@@ -211,3 +211,22 @@ describe('editing a saved plan together', () => {
     );
   });
 });
+
+// Bao's review of #66, point 3 (follow-up): a lower cap sets the plan to
+// needs-revalidation without a new version, so the GET must not be cached or
+// answered 304 on the version's ETag.
+describe('review on #66', () => {
+  it('3. the plan is never served from cache: no-store, and no 304 on the old ETag', async () => {
+    const s = await setup();
+    const me = await request(s.app).get('/v1/me').set('Authorization', s.binh);
+    await request(s.app)
+      .put(`/v1/groups/${s.groupId}/members/${me.body.user.id as number}/spending-cap`)
+      .set('Authorization', s.binh)
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ capVnd: 10_000 }));
+    const res = await get(s, s.alice).set('If-None-Match', '"1"');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toMatch(/no-store/);
+    expect(res.body).toMatchObject({ version: 1, status: 'needs-revalidation' });
+  });
+});

@@ -858,7 +858,10 @@ export function draftsRouter(deps: DraftsDeps): Router {
       planNotFound(res);
       return;
     }
-    res.set('ETag', `"${row.version}"`).json(planView(row));
+    // The ETag is the version, for If-Match. A lower cap changes the status
+    // but not the version, so this answer is never cached or answered 304.
+    delete req.headers['if-none-match'];
+    res.set('ETag', `"${row.version}"`).set('Cache-Control', 'no-store').json(planView(row));
   });
 
   const EditBody = z.object({ schedule: ScheduleSchema }).strict();
