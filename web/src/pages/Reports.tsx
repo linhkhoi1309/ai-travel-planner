@@ -1,6 +1,6 @@
 // Report a problem (brief section 4, part 8): a Report button on each stop of
-// a saved plan, and the list of reports, each linked to the log of the agent
-// run that made the plan.
+// a saved plan, and the list of reports, each with the id of the run that made
+// the plan. Only the admin and the observer may open /ops, so only they get a link.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Flag, ScrollText } from 'lucide-react';
@@ -14,6 +14,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Field, Select, Textarea } from '../components/ui/input';
 import { PageHeader } from '../components/ui/page-header';
 import { PageSkeleton } from '../components/ui/skeleton';
+import { useMe } from '../lib/me';
 import { Table, Td, Th } from '../components/ui/table';
 import { ErrorBox } from './common';
 
@@ -115,6 +116,8 @@ export function ReportStopButton({
 }
 
 export function ReportsPage() {
+  const role = useMe()?.role;
+  const canOpenRuns = role === 'admin' || role === 'observer';
   const q = useQuery({
     queryKey: ['reports'],
     queryFn: () => api<{ reports: StopReport[] }>('GET', '/v1/reports'),
@@ -125,7 +128,11 @@ export function ReportsPage() {
     <>
       <PageHeader
         title="Reported problems"
-        description="Stops reported on your groups' saved plans. Each links to the log of the agent run that made the plan."
+        description={
+          canOpenRuns
+            ? 'Stops reported on saved plans. Each links to the log of the run that made the plan.'
+            : "Stops reported on your groups' saved plans, with the id of the run that made the plan."
+        }
       />
       {q.data.reports.length === 0 ? (
         <EmptyState icon={Flag} title="No reports">
@@ -170,7 +177,9 @@ export function ReportsPage() {
                   </Link>
                 </Td>
                 <Td>
-                  {r.runId ? (
+                  {r.runId && !canOpenRuns ? (
+                    <span className="font-mono text-xs text-muted-foreground">{r.runId}</span>
+                  ) : r.runId ? (
                     <Link
                       to={`/ops/runs/${encodeURIComponent(r.runId)}`}
                       className="inline-flex items-center gap-1 font-mono text-xs text-primary hover:underline"

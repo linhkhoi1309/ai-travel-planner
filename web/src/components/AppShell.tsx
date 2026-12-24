@@ -105,7 +105,9 @@ function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
         <span className="grid size-8 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
           {initials(user.name)}
         </span>
-        <span className="hidden max-w-32 truncate text-sm md:inline">{user.name}</span>
+        <span className="hidden max-w-32 truncate text-sm md:inline lg:hidden xl:inline">
+          {user.name}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>
@@ -232,22 +234,22 @@ export function AppShell({
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="lg:hidden"
             onClick={() => setDrawer(true)}
             aria-label="Open the menu"
           >
             <Menu className="size-5" />
           </Button>
           <Brand />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+          {/* Words only: the admin has nine items, and they must fit at 1024 px. */}
+          <nav className="hidden items-center lg:flex xl:gap-1" aria-label="Main">
             {items.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
-                className={navClass}
+                className={cn(navClass, 'px-2 whitespace-nowrap xl:px-2.5')}
                 activeClassName="bg-muted text-foreground"
               >
-                <n.icon className="size-4" aria-hidden />
                 {n.label}
               </NavLink>
             ))}

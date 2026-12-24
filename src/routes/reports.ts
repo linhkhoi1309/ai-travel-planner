@@ -3,7 +3,9 @@
 //   GET  /v1/reports                your groups' reports; admin and observer: all
 //   GET  /v1/runs/:runId/reports    the reports on the plan one run made
 // A report carries the id of the agent run that made the plan (run_<draftId>)
-// and adds a 'report' line to that run's log, without who reported.
+// and adds a line to that run's log twice: 'plan.reported' in the logs table,
+// which /ops/runs/<runId> shows, and a 'report' record in the run's own file.
+// Neither has the reporter's name or the note.
 import express, { Router } from 'express';
 import { z } from 'zod';
 import type { RunLogRecord } from '../agent/loop.js';
@@ -12,6 +14,8 @@ import { currentUser, requireUser } from '../auth/middleware.js';
 import type { Sessions } from '../auth/sessions.js';
 import type { Db } from '../db.js';
 import type { PlaceData } from '../data/types.js';
+import { setRunId } from '../obs/context.js';
+import type { Logger } from '../obs/log.js';
 import { sendProblem, zodFieldErrors } from '../problem.js';
 
 const param = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -27,6 +31,7 @@ export interface ReportsDeps {
   sessions: Sessions;
   data: PlaceData;
   now: () => Date;
+  log: Logger;
   onRunLog?: ((record: RunLogRecord) => void) | undefined;
 }
 
@@ -53,7 +58,7 @@ const SELECT = `
 /** Reports the caller may see: every one for admin/observer, else their groups'. */
 const SCOPE = `(:all = 1 OR r.group_id IN (SELECT group_id FROM members WHERE user_id = :me))`;
 
-export function reportsRouter({ db, sessions, data, now, onRunLog }: ReportsDeps): Router {
+export function reportsRouter({ db, sessions, data, now, log, onRunLog }: ReportsDeps): Router {
   const router = Router();
   const auth = requireUser(sessions);
   const json = express.json({ limit: '10kb' });
@@ -115,15 +120,10 @@ export function reportsRouter({ db, sessions, data, now, onRunLog }: ReportsDeps
       .run(plan.id, plan.group_id, me, stopIndex, stop.place_id, kind, note, runId, at);
     const id = Number(lastInsertRowid);
     if (runId) {
-      onRunLog?.({
-        type: 'report',
-        runId,
-        reportId: id,
-        planId: plan.id,
-        stopIndex,
-        placeId: stop.place_id,
-        kind,
-      });
+      const fields = { reportId: id, planId: plan.id, stopIndex, placeId: stop.place_id, kind };
+      setRunId(runId);
+      log.info('plan.reported', fields);
+      onRunLog?.({ type: 'report', runId, ...fields });
     }
     res.status(201).json({
       id,

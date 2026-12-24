@@ -383,7 +383,9 @@ export function DraftPage({ id }: { id: string }) {
 
       {draft.holidays && draft.holidays.length > 0 && (
         <Alert tone="info" title={`Public holiday: ${draft.holidays.join(', ')}`}>
-          The agent was told the day is a holiday: expect crowds and changed hours.
+          {manual
+            ? 'Expect crowds and changed hours.'
+            : 'The agent was told the day is a holiday: expect crowds and changed hours.'}
           {draft.holidayNotices && draft.holidayNotices.length > 0 ? (
             <ul className="mt-1 list-disc pl-5">
               {draft.holidayNotices.map((n) => (

@@ -359,7 +359,7 @@ export function GroupPage({ id }: { id: number }) {
                     label="Date"
                     hint={
                       isPublicHoliday(date)
-                        ? 'Public holiday: the agent plans for crowds and holiday hours.'
+                        ? 'Public holiday: expect crowds and holiday hours. The agent is told.'
                         : undefined
                     }
                   >

@@ -6,7 +6,9 @@
 import type { PlaceData } from '../data/types.js';
 import { isVietnamHoliday } from '../weather/holidays.js';
 
-const HOLIDAY_NOTE = /\blễ\b|ngày lễ|tết|holiday/i;
+// \p{L} and not \b: \b knows ASCII letters only, so /\blễ\b/ never matches.
+// "giờ lễ" is left out: in the data it is a church's service times.
+const HOLIDAY_NOTE = /(?<!\p{L})(?<!giờ )lễ(?!\p{L})|tết|holiday/iu;
 
 export interface HolidayNotice {
   stopIndex: number;

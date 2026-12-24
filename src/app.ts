@@ -114,7 +114,7 @@ export function createApp(options: AppOptions = {}) {
   app.use(yourPlacesRouter({ db, sessions, data, now }));
   app.use(postsRouter({ db, sessions, data, now }));
   app.use(companionsRouter({ db, sessions, model: options.agent?.model, now }));
-  app.use(reportsRouter({ db, sessions, data, now, onRunLog: options.agent?.onRunLog }));
+  app.use(reportsRouter({ db, sessions, data, now, log, onRunLog: options.agent?.onRunLog }));
   app.use(
     draftsRouter({
       db,
