@@ -10,6 +10,7 @@ import {
   Link2,
   Lock,
   Plus,
+  Hand,
   Sparkles,
   Users,
   Wallet,
@@ -50,6 +51,7 @@ interface GroupSummary {
 
 interface DraftSummary {
   id: string;
+  mode?: 'agent' | 'manual';
   status: string;
   request: { date: string };
   planId: number | null;
@@ -315,6 +317,11 @@ export function GroupPage({ id }: { id: number }) {
       }),
     onSuccess: (d) => navigate(`/drafts/${d.id}`),
   });
+  // Manual mode: the same request, no model; the person picks and orders the places.
+  const manual = useMutation({
+    mutationFn: () => api<{ id: string }>('POST', `/v1/groups/${id}/manual`, { date, start, end }),
+    onSuccess: (d) => navigate(`/drafts/${d.id}`),
+  });
 
   if (group.error) return <ErrorBox error={group.error as ApiError} />;
   if (!group.data || !me) return <PageSkeleton />;
@@ -338,7 +345,7 @@ export function GroupPage({ id }: { id: number }) {
           <Card>
             <CardHeader
               title="Plan a day"
-              description="The agent proposes places from the checked data; you pin or remove them, then it builds the schedule."
+              description="Let the agent propose places and build the schedule, or build it yourself. Either way the same checks run when you save."
             />
             <form
               onSubmit={(e) => {
@@ -400,7 +407,7 @@ export function GroupPage({ id }: { id: number }) {
                     />
                   )}
                 </Field>
-                <ErrorBox error={propose.error as ApiError | null} />
+                <ErrorBox error={(propose.error ?? manual.error) as ApiError | null} />
                 {propose.isPending && (
                   <Alert tone="info" title="The agent is looking for places…" live>
                     It checks opening hours, menus and the weather. This usually takes under a
@@ -412,10 +419,26 @@ export function GroupPage({ id }: { id: number }) {
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Lock className="size-3.5" aria-hidden /> Private until you press Save
                 </span>
-                <Button type="submit" loading={propose.isPending}>
-                  <Sparkles className="size-4" aria-hidden />
-                  Propose places
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={manual.isPending}
+                    disabled={propose.isPending}
+                    onClick={(e) => {
+                      const form = e.currentTarget.form;
+                      if (form && !form.reportValidity()) return;
+                      manual.mutate();
+                    }}
+                  >
+                    <Hand className="size-4" aria-hidden />
+                    Build it myself
+                  </Button>
+                  <Button type="submit" loading={propose.isPending} disabled={manual.isPending}>
+                    <Sparkles className="size-4" aria-hidden />
+                    Propose places
+                  </Button>
+                </div>
               </CardFooter>
             </form>
           </Card>
@@ -433,6 +456,7 @@ export function GroupPage({ id }: { id: number }) {
                     <FileClock className="size-4 text-muted-foreground" aria-hidden />
                     <span className="font-medium">{d.request.date}</span>
                     <Badge className="capitalize">{d.status}</Badge>
+                    {d.mode === 'manual' && <Badge tone="accent">By hand</Badge>}
                     {d.planId && <Badge tone="success">Saved as plan #{d.planId}</Badge>}
                     {d.limitReached && <Badge tone="destructive">Limit reached</Badge>}
                     <ChevronRight className="ml-auto size-4 text-muted-foreground" aria-hidden />
@@ -455,10 +479,17 @@ export function GroupPage({ id }: { id: number }) {
                 <Card key={p.planId}>
                   <CardHeader
                     title={`Plan #${p.planId}`}
-                    description={`Saved by ${p.savedBy.name} · ${new Date(p.savedAt).toLocaleString('en-GB')}`}
+                    description={
+                      p.updatedBy && p.updatedAt
+                        ? `Saved by ${p.savedBy.name} · last changed by ${p.updatedBy.name}, ${new Date(p.updatedAt).toLocaleString('en-GB')}`
+                        : `Saved by ${p.savedBy.name} · ${new Date(p.savedAt).toLocaleString('en-GB')}`
+                    }
                     action={
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge tone="primary">{vnd(p.perPersonVnd)} per person</Badge>
+                        <Link to={`/plans/${p.planId}`} className={buttonClass('outline', 'sm')}>
+                          Open and edit
+                        </Link>
                         {p.status !== 'saved' && <Badge tone="destructive">{p.status}</Badge>}
                       </div>
                     }

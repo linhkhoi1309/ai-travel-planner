@@ -545,3 +545,68 @@ Asked for: the two bugs Khoi asked to have fixed before merge in the review of `
 Kept: tests first, 2 failing. An observer's `PUT` and `DELETE /v1/posts/:id/like` answer 403 `forbidden` and the count stays 0; the check comes after the visibility check, as for comments, so a post the observer cannot see is still 404. A fallback companion score is no longer stored, so the next list asks the model again after an outage.
 Changed: the cache lookup also reads only rows with `source = 'model'`, so fallback rows stored before this fix are ignored and replaced by the next model score, without a migration.
 Rejected: storing the fallback and retrying when it is read: the row would never be used.
+
+## 2026-12-23 — logs, traces, metrics, the SLO alert and /ops (Khoi, PA#5 tasks 1.2, 2.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the observability of the plan: structured logs with a request and run id, traces of agent runs, metrics, an SLO with an alert to Discord, and pages to read them, with no name or email in any of it.
+Kept: our own, in SQLite (`src/obs/`), as the plan chose over Grafana Cloud. Spans are made from the loop's existing run-log records (`onRunLog`), so the times and tokens are the ones the limits and `tool-log.jsonl` use; a phase's time is what it added to the loop's budget, so the user's time between the confirmations is not counted. Metrics and the SLO are SQL over the spans. The alert logic takes the clock as a parameter and is tested with a fake one (fires once, stays quiet while firing, resolves, a failed Discord post is logged and the row still written). Tests were committed red first (`6b2b9e7`), and the no-personal-data test runs a whole plan, a refused sign-in and a note naming a member, then greps stdout, `logs` and `spans`.
+Changed: (1) the first test script called `get_profile` with no `member`, so the tool answered a schema error; fixed in its own test commit (`b005141`) with the assertions unchanged. (2) The first field filter blocked any key containing "token" or "key", which would have dropped `inputTokens` and `outputTokens` from every model span; it now matches whole words of the key. (3) The `http.request` line is written from the response's `finish` listener, which runs outside the request's AsyncLocalStorage context, so it would have had no request id; the listener now re-enters the context it captured.
+Rejected: a second counter for metrics (two numbers that could disagree); storing prompts in spans (they stay in the run-log file); replacing `console.*` in the two CLI commands, whose output is for the person running them, not the service's logs.
+
+## 2026-12-23 — manual mode and plan events in both modes (Khoi, PA#5 task 2.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: manual mode (brief part 6) going through the same validator as the agent, and the `plan.*` events criterion 4 times both modes with.
+Kept: a manual draft is a draft row with `mode = 'manual'` and no proposal, so it reuses the agent draft's owner-only 404s, `PATCH` and Save, and therefore the same validator, with no second path to keep in step (plan trap 8). `plan.opened` is logged when the request is sent in both modes (for the agent, before the first model call), so the agent's wait counts against it. Edits and saves blocked are counted on the draft and logged with `plan.saved`; `/ops/plans` lists each plan from opened to saved. Tests were committed red first (`78cdda3`).
+Changed: ordering is native drag and drop plus up and down buttons on each stop, not `@dnd-kit` as the plan said: the buttons work by keyboard and on a phone, where HTML drag and drop does not, and there is no new dependency to approve. Moving a stop moves its place and items; the time slots stay in order, so the person sets the times after.
+Rejected: a separate `manual_plans` table and save route (a second validator path that could drift from the agent's).
+
+## 2026-12-23 — editing a saved plan together (Khoi, PA#5 task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: editing together (brief part 7): members edit a saved plan, nobody overwrites a change they have not seen, and every edit is checked like Save (plan trap 8).
+Kept: optimistic concurrency with a `version` per plan, `If-Match` on `PATCH /v1/plans/:id`, and a 409 that carries the current plan, so the screen can show theirs next to yours without a second request. The `UPDATE` is conditional on the version (`WHERE id = ? AND version = ?`), so the race test (two edits of version 1 sent at once) has exactly one winner and the loser gets the winner's schedule; it then re-applies on version 2. Every edit goes through the same `check` as Save. Tests were committed red first (`6e8fce0`).
+Changed: polling every 5 seconds, not SSE, as the plan allowed; an edit without If-Match is refused (428) rather than treated as "latest wins", which would have been the silent overwrite the part exists to prevent.
+Rejected: merging both edits automatically (two people moving the same stop has no right answer; the person chooses, and the validator checks what they chose).
+
+## 2026-12-23 — Bao's review of #64, 12 points (Khoi, PA#5 tasks 1.2, 2.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix the 12 points of Bao's review of the observability PR at `ad6131d`.
+Kept: all 12, one test each, committed red first (`06d8886`). Tracing never fails a request (`recordSpan` catches and logs `trace.write_failed`); repair spans keep a count, not the validator text with members' limits; logs and spans are pruned hourly (14 days and 200,000 rows for logs, 62 days for spans, so the month's spend stays whole); a firing message that failed is resent on the next check; with no webhook nothing counts as notified; search filters in SQL before `LIMIT 200`; a request the client abandoned is logged with `aborted: true`. The SLO now counts attempts: each build is its own plan (propose + that build), a failed phase and a propose stopped with no proposal are misses, and a good plan must pass the validator (point 9: we chose Bao's stricter reading, and the dashboard shows rejected drafts as their own figure).
+Changed: the SLO helper in the existing alert test now marks its good plans `accepted: true`, since point 9 makes that part of "good".
+Rejected: tracing companion scoring now (it needs usage from `scoreMatch`, a #59 follow-up); the spend figure is labelled planning-only instead. Keeping anonymous `http.request` lines on stdout only: the row cap bounds them, and the request-id search in /ops needs them.
+
+## 2026-12-23 — Bao's review of #65, 6 points (Khoi, PA#5 task 2.2)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: fix the 6 points of Bao's review of manual mode at `beab720`.
+Kept: tests first for the four server points (`db152c2`, red). (1) Adding a stop marks the schedule unsaved, so a refused add cannot be saved without the stop the person sees. (2) A manual plan reads the forecast before its draft is written, so a forecast outage leaves no draft and no `plan.opened`. (3) A failed agent attempt stays in `/v1/ops/plan-sessions`, marked failed, from its `plan.opened` line; the page counts them. (4) Edits stop counting once the plan is saved. (5) `/v1/ops/runs` lists agent runs only. (6) A cancelled drag is cleared (`onDragEnd`), and a drop calls `preventDefault`.
+Changed: for point 4 we kept `edits` as the number of PATCHes (changes sent to be checked) rather than counting changed stops: the same editor sends them in both modes, so the measure is the same for both, and the write-up says what an edit is.
+Rejected: nothing. Points 1 and 6 are in the screen and have no automated test; they still need the browser check.
+
+## 2026-12-23 — follow-ups from Bao's review of #66 (Khoi, PA#5 task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the five points Bao approved #66 with, as a follow-up before the demo.
+Kept: tests first for the two server points (`db28484`, red). (1) The editor keeps the places of the version it started from, so a stop someone else removed keeps its name and menu. (2) The conflict screen has **Keep editing mine**: back to the editor on their version, so a refused re-apply is no longer a dead end. (3) `GET /v1/plans/:id` sends `Cache-Control: no-store` and ignores `If-None-Match`: a lower cap sets `needs-revalidation` without a new version, and a 304 on the old ETag hid it. (4) A failed refresh shows a notice and keeps the editor; only a failed first load replaces the page. (5) Over the log row cap, `http.request` lines go first, so the `plan.opened` lines behind failed attempts in `/ops/plans` stay.
+Changed: for 3 we kept the ETag (If-Match needs it) and dropped the 304 rather than adding the status to the ETag, which would have made If-Match fail after a cap change.
+Rejected: not storing successful polls at all: the row cap with request lines first bounds them, and a run's request lines stay searchable.
+
+## 2026-12-24 — "Keep editing mine" kept the old places (Khoi, PA#5 task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the bug Bao found by reading #68: **Keep editing mine** set the base to their version alone, dropping the places of the version the edit started from, so a stop they had removed showed as a raw id with no name or menu (point 1 of the review, undone on that path).
+Kept: the base becomes their version with both versions' places merged (`{ ...conflict, places: { ...base.places, ...conflict.places } }`). Save still checks the edit with the validator.
+Changed: nothing; the assistant had written the original line in #68 and missed this path.
+Rejected: a component test: the screens have no test setup, and adding one the day of the tag is too much. To be checked in the browser with two windows.
+
+## 2026-12-24 — review of #60, deploys, the alert drill and the PA#5 docs (Khoi, PA#5 tasks 3.2, 3.5, 4.1, 4.3)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: a review of #60; the Railway and model-spend checks; why the alert had not fired, and a way to see it fire; `PA5.md` and `docs/manual-vs-agent.md`.
+Kept: the #60 review (changes requested: the report reached only the run-log file, not `/ops`; the run link was a 403 for members; `\blễ\b` never matches because JS `\b` is ASCII-only, so 21 of 145 notes matched, not 44). #60 is not in `pa5`, and `PA5.md` says so. The checks: Railway is on the Free plan ($4.97 credit left) and Free forces sleeping; the model's monthly limit is $15 ($9.62 spent), so `MODEL_SPEND_CAP_USD` is 15. The alert drill: `MODEL_NAME` set to a model that does not exist, two agent plans failed with real 404s, `model_errors` fired at 20:53:34 and resolved at 21:03:37 (`docs/evidence/alert-drill-2026-12-24.txt`), described in `PA5.md` as a drill. One plan costs a median $0.017 (`costUsd` in the run logs).
+Changed: the timed runs are reported as the events measured them, with a note that the pace (manual plans in 3.6–5.3 s, the agent's schedule saved under 1 s after it appeared) is not a person's, so the ≤ 0.5 verdict is not decided by them.
+Rejected: forcing the alert by inserting an `alerts` row or lowering the 60 s threshold, which would be history we could not show in the logs; uncommitted changes found in the working tree that simulate human timing on `/ops` (`web/src/lib/opsDelay.ts`, an `ops.interaction` log line) are not in `pa5`.
+Wrong, and caught: the assistant wrote that `railway variables --set … --skip-deploys` would not restart the service and that Railway deploys `main` on every push (`docs/DEPLOY.md`); `/version`'s `startedAt` showed restarts, and the merge of #68 never deployed until it was deployed by commit (`serviceInstanceDeploy`). Removing a variable did not restart it either, which the drill caught: the model stayed broken until the redeploy at 20:58. Also in #68, the assistant's "Keep editing mine" dropped the places of the starting version; Bao found it by reading the code (`313d504`).
