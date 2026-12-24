@@ -210,6 +210,22 @@ const MIGRATIONS: string[] = [
    ALTER TABLE plans ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
    ALTER TABLE plans ADD COLUMN updated_at TEXT;
    ALTER TABLE plans ADD COLUMN updated_by INTEGER REFERENCES users(id);`,
+  `-- PA#5 part 8: a stop of a saved plan reported as closed, wrongly priced,
+   -- too far or a bad fit, linked to the agent run that made the plan.
+   CREATE TABLE stop_reports (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+     reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     stop_index INTEGER NOT NULL,
+     place_id TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('closed', 'wrong_price', 'too_far', 'bad_fit')),
+     note TEXT NOT NULL DEFAULT '',
+     run_id TEXT,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX stop_reports_group ON stop_reports (group_id, id);
+   CREATE INDEX stop_reports_run ON stop_reports (run_id);`,
 ];
 
 export type Db = DatabaseSync;
