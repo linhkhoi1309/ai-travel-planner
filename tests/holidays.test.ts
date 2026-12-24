@@ -100,6 +100,25 @@ describe('holiday notices on a schedule', () => {
     ]);
   });
 
+  // Notes as they are in data/places.json: "lễ" next to a space, a comma or
+  // the end, where an ASCII-only \b never matches.
+  it.each([
+    'Ngày thường 10:00–22:00; cuối tuần và lễ 09:00–22:00 (mia.vn 07/2025).',
+    'hằng ngày 8:30, 11:00, 14:30; thêm 9:30, 13:00, 15:00 vào T7, CN, lễ. Chuyến cuối 22:32.',
+    '09:00–21:00 hằng ngày; có thể thay đổi dịp lễ (Xanh SM, mia.vn, VinWonders).',
+  ])('a note that says "lễ" gets a notice: %s', (note) => {
+    const real = makePlaceData([{ ...PLACES[0]!, opening_hours_note: note }, ...PLACES.slice(1)]);
+    expect(holidayNotices({ stops: [stop('f01', '2027-01-01')] }, real)).toEqual([
+      { stopIndex: 0, date: '2027-01-01', placeId: 'f01', note },
+    ]);
+  });
+
+  it('"giờ lễ" (church service times) is not about holidays', () => {
+    const note = 'Giờ lễ (Greensm): ngày thường 05:30 (Việt), 17:30 (Hoa); thứ Bảy 05:30, 18:30.';
+    const church = makePlaceData([{ ...PLACES[0]!, opening_hours_note: note }, ...PLACES.slice(1)]);
+    expect(holidayNotices({ stops: [stop('f01', '2027-01-01')] }, church)).toEqual([]);
+  });
+
   it('lists nothing on an ordinary day, even for the same places', () => {
     expect(
       holidayNotices({ stops: [stop('f03', '2027-01-04'), stop('f05', '2027-01-04')] }, data),

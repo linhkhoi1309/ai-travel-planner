@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { RunLogRecord } from '../src/agent/loop.js';
 import { createApp } from '../src/app.js';
 import { openDb } from '../src/db.js';
+import { recordSpan } from '../src/obs/trace.js';
 import { seedRoles } from '../src/seedDemo.js';
 import { FakeModelClient } from './fixtures/fakeModel.js';
 import { makePlaceData } from './fixtures/placeData.js';
@@ -110,6 +111,46 @@ describe('POST /v1/plans/:planId/reports', () => {
     );
     // The run log never holds who reported (names and emails stay out of logs).
     expect(JSON.stringify(s.log)).not.toMatch(/Binh|example\.com/);
+  });
+
+  it("the report is a line in the run's log on /ops/runs/<runId>, without the reporter's name or note", async () => {
+    const s = await setup();
+    // The run page lists a run by its spans; the plan's own Save leaves one.
+    recordSpan(s.db, {
+      runId: s.runId,
+      kind: 'save',
+      name: 'save',
+      startedAt: Date.parse('2026-12-21T02:00:00.000Z'),
+      ms: 5,
+      ok: true,
+      attrs: {},
+    });
+    const made = await report(s.app, s.binh.auth, s.planId, {
+      stopIndex: 1,
+      kind: 'closed',
+      note: 'Ask Binh, binh@example.com',
+    });
+    const login = await request(s.app)
+      .post('/v1/auth/login')
+      .send({ email: 'observer@atp-demo.test', password: 'marking-password' });
+    const run = await request(s.app)
+      .get(`/v1/ops/runs/${s.runId}`)
+      .set('Authorization', `Bearer ${login.body.token as string}`);
+    expect(run.status).toBe(200);
+    const lines = (run.body.logs as { event: string }[]).filter((l) => l.event === 'plan.reported');
+    expect(lines).toEqual([
+      expect.objectContaining({
+        runId: s.runId,
+        fields: {
+          reportId: made.body.id,
+          planId: s.planId,
+          stopIndex: 1,
+          placeId: 'f02',
+          kind: 'closed',
+        },
+      }),
+    ]);
+    expect(JSON.stringify(run.body.logs)).not.toMatch(/Binh|example\.com/);
   });
 
   it('accepts a wrong price with the item, and validates kind, stop and note', async () => {
