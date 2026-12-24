@@ -585,3 +585,11 @@ Asked for: the five points Bao approved #66 with, as a follow-up before the demo
 Kept: tests first for the two server points (`db28484`, red). (1) The editor keeps the places of the version it started from, so a stop someone else removed keeps its name and menu. (2) The conflict screen has **Keep editing mine**: back to the editor on their version, so a refused re-apply is no longer a dead end. (3) `GET /v1/plans/:id` sends `Cache-Control: no-store` and ignores `If-None-Match`: a lower cap sets `needs-revalidation` without a new version, and a 304 on the old ETag hid it. (4) A failed refresh shows a notice and keeps the editor; only a failed first load replaces the page. (5) Over the log row cap, `http.request` lines go first, so the `plan.opened` lines behind failed attempts in `/ops/plans` stay.
 Changed: for 3 we kept the ETag (If-Match needs it) and dropped the 304 rather than adding the status to the ETag, which would have made If-Match fail after a cap change.
 Rejected: not storing successful polls at all: the row cap with request lines first bounds them, and a run's request lines stay searchable.
+
+## 2026-12-24 — "Keep editing mine" kept the old places (Khoi, PA#5 task 3.1)
+
+Tool: Claude Code (Claude Opus 5.5).
+Asked for: the bug Bao found by reading #68: **Keep editing mine** set the base to their version alone, dropping the places of the version the edit started from, so a stop they had removed showed as a raw id with no name or menu (point 1 of the review, undone on that path).
+Kept: the base becomes their version with both versions' places merged (`{ ...conflict, places: { ...base.places, ...conflict.places } }`). Save still checks the edit with the validator.
+Changed: nothing; the assistant had written the original line in #68 and missed this path.
+Rejected: a component test: the screens have no test setup, and adding one the day of the tag is too much. To be checked in the browser with two windows.

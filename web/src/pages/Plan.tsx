@@ -275,7 +275,9 @@ export function PlanPage({ id }: { id: number }) {
                 variant="outline"
                 onClick={() => {
                   // Back to my edit, now on their version: the next save uses it.
-                  setBase(conflict);
+                  // Keep the places of the version I started from, for stops
+                  // they removed that I still have.
+                  setBase({ ...conflict, places: { ...base?.places, ...conflict.places } });
                   setConflict(null);
                 }}
                 disabled={busy}
