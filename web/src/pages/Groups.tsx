@@ -16,7 +16,16 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, ApiError, vietnamNow, vnd, type GroupView, type SavedPlan } from '../api';
+import {
+  api,
+  ApiError,
+  isPublicHoliday,
+  vietnamNow,
+  vnd,
+  type GroupView,
+  type SavedPlan,
+} from '../api';
+import { ReportStopButton } from './Reports';
 import { Link } from '../components/Link';
 import { MoneyInput } from '../components/MoneyInput';
 import { Alert } from '../components/ui/alert';
@@ -346,7 +355,14 @@ export function GroupPage({ id }: { id: number }) {
             >
               <CardContent className="grid gap-4">
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <Field label="Date">
+                  <Field
+                    label="Date"
+                    hint={
+                      isPublicHoliday(date)
+                        ? 'Public holiday: expect crowds and holiday hours. The agent is told.'
+                        : undefined
+                    }
+                  >
                     {(p) => (
                       <Input
                         {...p}
@@ -479,7 +495,17 @@ export function GroupPage({ id }: { id: number }) {
                     }
                   />
                   <CardContent>
-                    <ScheduleTable stops={p.schedule.stops} places={p.places} />
+                    <ScheduleTable
+                      stops={p.schedule.stops}
+                      places={p.places}
+                      stopAction={(i) => (
+                        <ReportStopButton
+                          planId={p.planId}
+                          stopIndex={i}
+                          placeName={p.places[p.schedule.stops[i]!.place_id]?.name ?? ''}
+                        />
+                      )}
+                    />
                   </CardContent>
                 </Card>
               ))

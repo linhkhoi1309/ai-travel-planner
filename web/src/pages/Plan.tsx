@@ -38,6 +38,7 @@ import { PageSkeleton } from '../components/ui/skeleton';
 import { Table, Td, Th } from '../components/ui/table';
 import { cn } from '../lib/cn';
 import { ErrorBox, Violations } from './common';
+import { ReportStopButton } from './Reports';
 import { AddStop, ScheduleTable, toHhmm, toMin } from './Draft';
 
 const when = (iso: string) =>
@@ -307,7 +308,17 @@ export function PlanPage({ id }: { id: number }) {
       {!editing ? (
         <Card>
           <CardContent className="grid gap-4">
-            <ScheduleTable stops={plan.schedule.stops} places={plan.places} />
+            <ScheduleTable
+              stops={plan.schedule.stops}
+              places={plan.places}
+              stopAction={(i) => (
+                <ReportStopButton
+                  planId={plan.planId}
+                  stopIndex={i}
+                  placeName={plan.places[plan.schedule.stops[i]!.place_id]?.name ?? ''}
+                />
+              )}
+            />
             <p className="text-sm text-muted-foreground">
               {vnd(plan.perPersonVnd)} per person · {vnd(plan.groupVnd)} for the group
             </p>

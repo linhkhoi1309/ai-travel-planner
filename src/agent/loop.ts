@@ -94,7 +94,17 @@ export type RunLogRecord =
       costUsd: number;
     }
   | { type: 'repair'; runId: string; phase: Phase; round: number; problems: string[] }
-  | { type: 'limit'; runId: string; phase: Phase; reason: LimitReason };
+  | { type: 'limit'; runId: string; phase: Phase; reason: LimitReason }
+  /** A member reported a stop of the plan this run made (part 8); never who reported. */
+  | {
+      type: 'report';
+      runId: string;
+      reportId: number;
+      planId: number;
+      stopIndex: number;
+      placeId: string;
+      kind: string;
+    };
 
 export interface AgentDeps {
   model: ModelClient;

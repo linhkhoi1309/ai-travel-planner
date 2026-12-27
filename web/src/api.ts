@@ -201,6 +201,10 @@ export interface Draft {
   places: Record<string, Place | null>;
   limitReached: 'tool_calls' | 'time' | 'repairs' | null;
   problems: string[];
+  /** The requested dates that are public holidays (part 5). */
+  holidays?: string[];
+  /** Stops whose place has a note about holidays, on a holiday. */
+  holidayNotices?: { stopIndex: number; date: string; placeId: string; note: string }[];
 }
 
 export interface SavedPlan {
@@ -264,4 +268,25 @@ export interface CompanionMatch {
   score: number;
   reason: string;
   source: 'model' | 'fallback';
+}
+
+/** A reported stop (GET /v1/reports). */
+export interface StopReport {
+  id: number;
+  planId: number;
+  groupId: number;
+  groupName: string;
+  stopIndex: number;
+  placeId: string;
+  placeName: string;
+  kind: 'closed' | 'wrong_price' | 'too_far' | 'bad_fit';
+  note: string;
+  runId: string | null;
+  reporter: string;
+  createdAt: string;
+}
+
+/** Fixed-date Vietnamese public holidays (as src/weather/holidays.ts). */
+export function isPublicHoliday(date: string): boolean {
+  return ['01-01', '04-30', '05-01', '09-02'].includes(date.slice(5));
 }
